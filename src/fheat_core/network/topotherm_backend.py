@@ -110,6 +110,11 @@ def _relative_gap(result) -> float | None:
     return float(abs(upper - lower) / max(abs(upper), abs(lower), 1e-10))
 
 
+def _is_scip(opt) -> bool:
+    """True for Pyomo's SCIP interfaces (``scip_persistent``, ``scip_direct``)."""
+    return getattr(opt, "name", "").startswith("scip")
+
+
 def _set_solver_limits(opt, time_limit: float, mip_gap: float, threads: int | None = None) -> None:
     """Hand the time limit, the relative MIP gap and the threads to a Pyomo solver.
 
@@ -121,7 +126,7 @@ def _set_solver_limits(opt, time_limit: float, mip_gap: float, threads: int | No
     Python: the solver would run without either. That interface has
     solver-independent settings on ``config`` instead. The legacy plugins
     (Gurobi, CPLEX) have no ``config`` and translate the legacy names
-    themselves.
+    themselves. SCIP (also the newer interface) runs with its log switched off.
     """
     config = getattr(opt, "config", None)
     if config is not None and "time_limit" in config and "rel_gap" in config:
@@ -129,6 +134,9 @@ def _set_solver_limits(opt, time_limit: float, mip_gap: float, threads: int | No
         config.rel_gap = mip_gap
         if threads is not None:
             config.threads = threads
+        if _is_scip(opt):
+            # Pyomo captures the log through a pipe; SCIP blocks writing to it (seen from ~20 binaries)
+            config.solver_options["display/verblevel"] = 0
     else:
         opt.options["timelimit"] = time_limit
         opt.options["mipgap"] = mip_gap
@@ -137,51 +145,60 @@ def _set_solver_limits(opt, time_limit: float, mip_gap: float, threads: int | No
 
 
 def _interrupt_on_cancel(opt, model):
-    """Let HiGHS stop once the caller's ``should_stop`` is true (:mod:`fheat_core.cancel`).
+    """Let HiGHS or SCIP stop once the caller's ``should_stop`` is true (:mod:`fheat_core.cancel`).
 
-    Pyomo's interface for HiGHS (``pyomo.contrib.solver``) keeps its
-    ``highspy.Highs`` in the private ``_solver_model``; ``set_instance`` builds
-    it now, so the callbacks sit on the instance ``solve()`` then uses.
-    ``set_instance`` also resets the time limit and MIP gap on ``opt.config``;
-    they are set again afterwards. The callbacks run on HiGHS' thread, so the
-    check is taken from this thread first and asked at most every
-    ``_STOP_CHECK_INTERVAL`` seconds.
+    Pyomo's interfaces for HiGHS and SCIP (``pyomo.contrib.solver``) keep the
+    solver's model (``highspy.Highs``, ``pyscipopt.Model``) in the private
+    ``_solver_model``; ``set_instance`` builds it now, so the callbacks sit on
+    the instance ``solve()`` then uses. ``set_instance`` also resets the time
+    limit and MIP gap on ``opt.config``; they are set again afterwards. The
+    callbacks run on the solver's thread (HiGHS' own, SCIP's is the one of
+    ``solve()``), so the check is taken from this thread first and asked at
+    most every ``_STOP_CHECK_INTERVAL`` seconds.
 
-    Returns an Event that is set once HiGHS was interrupted, or None without
-    a ``should_stop`` or for other solvers, which stop at the checkpoints
-    around the solve.
+    Returns an Event that is set once the solver was interrupted, or None
+    without a ``should_stop`` or for other solvers, which stop at the
+    checkpoints around the solve.
     """
     should_stop = current_check()
     if should_stop is None or not hasattr(opt, "set_instance"):
         return None
     _set_instance(opt, model)
-    highs = getattr(opt, "_solver_model", None)
-    events = [getattr(highs, name, None) for name in _HIGHS_INTERRUPTS]
-    if not any(events):
+    solver_model = getattr(opt, "_solver_model", None)
+    events = [getattr(solver_model, name, None) for name in _HIGHS_INTERRUPTS]
+    if not _is_scip(opt) and not any(events):
         return None
 
     stopped = threading.Event()
     lock = threading.Lock()
     pending = {"next_check": 0.0, "warned": False}
 
-    def _interrupt(event):
+    def _should_interrupt() -> bool:
         if not stopped.is_set():
             now = time.monotonic()
             with lock:
                 if now < pending["next_check"]:
-                    return
+                    return False
                 pending["next_check"] = now + _STOP_CHECK_INTERVAL
             try:
                 if not should_stop():
-                    return
+                    return False
             except Exception as exc:  # the optimisation goes on, as without a check
                 if not pending["warned"]:
                     pending["warned"] = True
                     logger.warning("should_stop failed during the optimisation (%s); it goes on.", exc)
-                return
+                return False
             stopped.set()
         # also later callbacks: an interrupt in the LP relaxation may reach the MIP search
-        event.interrupt()
+        return True
+
+    if _is_scip(opt):
+        solver_model.includeEventhdlr(_scip_stop_handler(_should_interrupt), "fheat_stop", "stops SCIP on a cancel")
+        return stopped
+
+    def _interrupt(event):
+        if _should_interrupt():
+            event.interrupt()
 
     for event in events:
         if event is not None:
@@ -189,9 +206,32 @@ def _interrupt_on_cancel(opt, model):
     return stopped
 
 
+def _scip_stop_handler(should_interrupt):
+    """A SCIP event handler that interrupts the solve once ``should_interrupt()`` is true."""
+    from pyscipopt import SCIP_EVENTTYPE, Eventhdlr
+
+    events = (SCIP_EVENTTYPE.NODESOLVED, SCIP_EVENTTYPE.LPSOLVED)
+
+    class _ScipStop(Eventhdlr):
+        def eventinit(self):
+            for event in events:
+                self.model.catchEvent(event, self)
+
+        def eventexit(self):
+            for event in events:
+                self.model.dropEvent(event, self)
+
+        def eventexec(self, event):
+            if should_interrupt():
+                self.model.interruptSolve()
+
+    return _ScipStop()
+
+
 def _set_instance(opt, model) -> None:
     """Build the solver's instance of ``model`` now; set_instance resets opt.config, so the limits set before are kept."""
-    if getattr(opt, "_model", None) is model:
+    # HiGHS keeps the model in _model, SCIP in _pyomo_model
+    if getattr(opt, "_model", None) is model or getattr(opt, "_pyomo_model", None) is model:
         return
     config = getattr(opt, "config", None)
     limits = {key: getattr(config, key) for key in ("time_limit", "rel_gap", "threads") if config is not None and key in config}
@@ -240,11 +280,13 @@ def _pcst_start(model, mat, settings, regression_inst, tcfg, analysis):
 
 
 def _set_start(opt, model, values) -> bool:
-    """Hand ``values`` (pairs of pyomo variable and value) to HiGHS as its first solution; True if HiGHS took it."""
+    """Hand ``values`` (pairs of pyomo variable and value) to HiGHS or SCIP as its first solution; True if it took it."""
     if not hasattr(opt, "set_instance"):
         # shortcut: Gurobi/CPLEX would take it with solve(warmstart=True); add when they are used
-        logger.warning("The start solution is passed to HiGHS only; %s starts without it.", type(opt).__name__)
+        logger.warning("The start solution is passed to HiGHS and SCIP only; %s starts without it.", type(opt).__name__)
         return False
+    if _is_scip(opt):
+        return _set_scip_start(opt, model, values)
     import highspy
 
     _set_instance(opt, model)
@@ -255,6 +297,30 @@ def _set_start(opt, model, values) -> bool:
     status = opt._solver_model.setSolution(len(pairs), index, value)
     accepted = status == highspy.HighsStatus.kOk
     (logger.info if accepted else logger.warning)("Start solution handed to HiGHS (%d values): %s", len(pairs), status)
+    return accepted
+
+
+def _set_scip_start(opt, model, values) -> bool:
+    """SCIP part of :func:`_set_start`: the start is checked first, as SCIP's addSol stores infeasible ones too."""
+    import pyomo.environ as pyo
+
+    _set_instance(opt, model)
+    scip = opt._solver_model
+    sol = scip.createSol()
+    var_map = opt._pyomo_var_to_solver_var_map
+    n_values = 0
+    for var, value in values:
+        var.set_value(value, skip_validation=True)  # the objective below is evaluated on the start
+        if var in var_map:
+            sol[var_map[var]] = value
+            n_values += 1
+    # Pyomo hands mutable parameters and the objective to SCIP as variables
+    for param, scip_var in opt._pyomo_param_to_solver_param_map.items():
+        sol[scip_var] = param.value
+    if opt._obj_var is not None:
+        sol[opt._obj_var] = pyo.value(model.obj)
+    accepted = bool(scip.checkSol(sol, printreason=False, original=True)) and bool(scip.addSol(sol))
+    (logger.info if accepted else logger.warning)("Start solution handed to SCIP (%d values): %s", n_values, accepted)
     return accepted
 
 
