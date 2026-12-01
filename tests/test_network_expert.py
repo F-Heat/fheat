@@ -44,6 +44,7 @@ from fheat_core.network.topotherm_backend import (
     _merge_close_nodes,
     _require_topotherm,
     _set_solver_limits,
+    _set_start,
     _tighten_big_m,
 )
 from fheat_core.resources import load_pipe_info
@@ -461,16 +462,19 @@ def test_economic_mode_with_profitability_connects_buildings(
     assert int(state.buildings_gdf[cols.CONNECT].sum()) >= 1
 
 
+@pytest.mark.parametrize("solver", ["highs", "scip_persistent"])
 @pytest.mark.parametrize("mode", ["economic", "forced"])
-def test_pcst_start_solution_reaches_the_same_optimum(tt, expert_state, expert_adapter, mode):
+def test_pcst_start_solution_reaches_the_same_optimum(tt, expert_state, expert_adapter, mode, solver):
     pytest.importorskip("pcst_fast")
+    if solver == "scip_persistent":
+        pytest.importorskip("pyscipopt")
     nets = []
     for start in ("none", "pcst"):
         config = FHeatConfig(
             network_mode=NetworkMode.EXPERT.value,
             topotherm=TopothermConfig(
                 optimization_mode=mode, heat_price=10.0, source_price=1e-3, pipes_c_irr=0.01,
-                start_solution=start,
+                start_solution=start, solver=solver,
             ),
         )
         # run mutates the state (connect flags): each start begins from the same input
@@ -478,7 +482,7 @@ def test_pcst_start_solution_reaches_the_same_optimum(tt, expert_state, expert_a
         nets.append((int(state.buildings_gdf[cols.CONNECT].sum()), round(float(state.net_gdf[cols.LENGTH].sum()), 6)))
     assert nets[0] == nets[1]
     analysis = state.network_analysis
-    # HiGHS accepted the start; a rejected one would leave the optimum unchanged
+    # the solver accepted the start; a rejected one would leave the optimum unchanged
     assert analysis["pcst_start_ok"] is True
     # the optimum is at least as profitable as its PCST start
     assert analysis["profit"] >= analysis["pcst_profit"] - 1e-6
@@ -1114,6 +1118,16 @@ def test_solver_threads_reach_highs_and_the_legacy_plugins():
     assert gurobi.options["threads"] == 2
 
 
+def test_solver_limits_reach_scip_with_its_log_off():
+    """Pyomo's newer interface like HiGHS; with SCIP's log on, solve() hangs on the captured output."""
+    pyo = pytest.importorskip("pyomo.environ")
+    pytest.importorskip("pyscipopt")
+    scip = pyo.SolverFactory("scip_persistent")
+    _set_solver_limits(scip, 300, 0.01, threads=2)
+    assert (scip.config.time_limit, scip.config.rel_gap, scip.config.threads) == (300, 0.01, 2)
+    assert scip.config.solver_options["display/verblevel"] == 0
+
+
 @pytest.mark.parametrize("should_stop", [None, lambda: False], ids=["without_check", "with_check"])
 def test_reaching_the_time_limit_is_reported_as_such(tt, expert_state, expert_adapter, monkeypatch, should_stop):
     """The solver stops at the limit, also before any feasible solution.
@@ -1202,6 +1216,60 @@ def test_a_cancel_interrupts_highs_during_the_optimisation():
 
     assert stopped is not None and stopped.is_set()
     assert time.monotonic() - start < 5   # instead of the 60 s limit
+
+
+def test_a_cancel_interrupts_scip_during_the_optimisation():
+    pyo = pytest.importorskip("pyomo.environ")
+    pytest.importorskip("pyscipopt")
+    model = _hard_milp()
+    opt = pyo.SolverFactory("scip_persistent")
+    _set_solver_limits(opt, 60, 0.0)
+    stop_at = time.monotonic() + 0.5
+
+    start = time.monotonic()
+    with cancellable(lambda: time.monotonic() >= stop_at):
+        stopped = _interrupt_on_cancel(opt, model)
+        opt.solve(model, tee=False, load_solutions=False)
+
+    assert stopped is not None and stopped.is_set()
+    assert time.monotonic() - start < 5   # instead of the 60 s limit
+
+
+def test_a_failing_check_does_not_stop_scip(caplog):
+    pyo = pytest.importorskip("pyomo.environ")
+    pytest.importorskip("pyscipopt")
+    opt = pyo.SolverFactory("scip_persistent")
+    _set_solver_limits(opt, 1, 0.0)
+
+    def should_stop():
+        raise RuntimeError("database unreachable")
+
+    with caplog.at_level("WARNING", logger=topotherm_backend.__name__):
+        with cancellable(should_stop):
+            stopped = _interrupt_on_cancel(opt, _hard_milp())
+            result = opt.solve(opt._pyomo_model, tee=False, load_solutions=False)
+
+    assert not stopped.is_set()
+    assert result.solver.termination_condition == pyo.TerminationCondition.maxTimeLimit
+    assert len([r for r in caplog.records if "should_stop failed" in r.getMessage()]) == 1
+
+
+@pytest.mark.parametrize("feasible", [True, False])
+def test_scip_takes_only_a_feasible_start(feasible):
+    """SCIP's addSol stores infeasible solutions too, so the start is checked before."""
+    pyo = pytest.importorskip("pyomo.environ")
+    pytest.importorskip("pyscipopt")
+    model = pyo.ConcreteModel()
+    model.x = pyo.Var(range(5), domain=pyo.Binary)
+    model.cap = pyo.Constraint(expr=sum(model.x[i] for i in range(5)) <= 2)
+    model.obj = pyo.Objective(expr=sum(model.x[i] for i in range(5)), sense=pyo.maximize)
+    ones = 2 if feasible else 4   # four ones break the capacity of 2
+    values = [(model.x[i], 1.0 if i < ones else 0.0) for i in range(5)]
+    opt = pyo.SolverFactory("scip_persistent")
+    _set_solver_limits(opt, 10, 0.0)
+
+    assert _set_start(opt, model, values) is feasible
+    assert opt.solve(model, tee=False, load_solutions=False).solver.termination_condition == pyo.TerminationCondition.optimal
 
 
 def test_without_a_check_highs_gets_no_callback():

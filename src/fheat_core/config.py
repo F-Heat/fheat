@@ -28,10 +28,10 @@ class TopothermConfig:
     start_solution: str = "none"          # "none" | "pcst"
     """"pcst": a prize-collecting Steiner tree (pcst_fast) is evaluated with
     topotherm's model and handed to the solver as its first solution (upper
-    bound). Needs the pcst_fast package; the start is passed to HiGHS only."""
+    bound). Needs the pcst_fast package; the start is passed to HiGHS and SCIP only."""
 
     # --- solver -----------------------------------------------------------
-    solver: str = "highs"
+    solver: str = "highs"                 # Pyomo name, e.g. "highs" | "scip_persistent" | "gurobi"
     mip_gap: float = 1e-4
     time_limit: int = 10_000
     threads: Optional[int] = None

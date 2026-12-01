@@ -69,7 +69,7 @@ orch.save_outputs(clip_to_planning_area=True)
 
 ### Cancelling a calculation
 
-`FHeatOrchestrator(..., should_stop=fn)` makes a running step cancellable ([`fheat_core/cancel.py`](src/fheat_core/cancel.py)). F|Heat asks `fn()` before every step and at checkpoints of the network step: before and after its backend, between the backends' parts and in the pauses before an Overpass request is retried. While HiGHS optimises in the expert mode, a solver callback asks `fn()` at most twice a second. Once it returns `True`, the step ends with `fheat_core.cancel.CalculationCancelled`, usually within a second. Gurobi and CPLEX stop at the checkpoints around the optimisation only.
+`FHeatOrchestrator(..., should_stop=fn)` makes a running step cancellable ([`fheat_core/cancel.py`](src/fheat_core/cancel.py)). F|Heat asks `fn()` before every step and at checkpoints of the network step: before and after its backend, between the backends' parts and in the pauses before an Overpass request is retried. While HiGHS or SCIP optimises in the expert mode, a solver callback asks `fn()` at most twice a second. Once it returns `True`, the step ends with `fheat_core.cancel.CalculationCancelled`, usually within a second. Gurobi and CPLEX stop at the checkpoints around the optimisation only.
 
 ```python
 orch = FHeatOrchestrator(config=config, adapter=adapter, should_stop=lambda: stop_requested.is_set())
@@ -80,7 +80,7 @@ except CalculationCancelled:
 ```
 
 - `CalculationCancelled` is a `BaseException`, like `KeyboardInterrupt`, so the pipeline's `except Exception` blocks (retried downloads, optional layers) do not swallow it. Catch it explicitly.
-- `fn` should be cheap and thread-safe: the solver callback runs on HiGHS' thread. If it raises during the optimisation, the optimisation goes on.
+- `fn` should be cheap and thread-safe: the solver callback runs on the solver's thread (HiGHS has its own). If it raises during the optimisation, the optimisation goes on.
 - `with fheat_core.cancel.cancellable(fn): ...` makes code cancellable without the orchestrator, e.g. a single step function.
 
 ### Network modes
@@ -107,7 +107,7 @@ pip install -e "git+https://github.com/jylambert/topotherm@v0.6.0#egg=topotherm"
 - **`-e` is required** — a regular install of topotherm 0.6.0 omits its `topotherm.models` subpackage and then fails at import with a confusing "circular import" error. Editable installs read from the checkout and work.
 - **`--src` matters too.** pip drops editable VCS checkouts into `./src` by default, which would land inside this project’s own `src/` tree. Point it somewhere else.
 - **Python 3.12 — exactly** — topotherm 0.6.0 uses PEP 701 f-string syntax, so it cannot even be imported on 3.10/3.11, and its own `requires-python = ">=3.10,<=3.13"` excludes 3.13.1 and newer (under PEP 440, `3.13.11 <= 3.13` is false) as well as 3.14. The core itself keeps its `>=3.10` floor.
-- **A MILP solver** — the extra pulls in `highspy` (open source); Gurobi or CPLEX work too but are not required.
+- **A MILP solver** — the extra pulls in `highspy` (HiGHS, `solver="highs"`) and `pyscipopt` (SCIP, `solver="scip_persistent"`), both open source; Gurobi or CPLEX work too but are not required.
 - **pandas < 3** — pinned in the extra, because topotherm 0.6.0 breaks on pandas 3.x. The pin deliberately sits in the extra so users who never touch the expert mode are not held back.
 
 `import fheat_core` and the `"phase0"` mode work unchanged without any of this installed — topotherm is imported lazily, inside the expert branch only.
