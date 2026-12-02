@@ -31,7 +31,7 @@ class TopothermConfig:
     bound). Needs the pcst_fast package; the start is passed to HiGHS and SCIP only."""
 
     # --- solver -----------------------------------------------------------
-    solver: str = "highs"                 # Pyomo name, e.g. "highs" | "scip_persistent" | "gurobi"
+    solver: str = "scip_persistent"       # Pyomo name, e.g. "scip_persistent" | "highs" | "gurobi"
     mip_gap: float = 1e-4
     time_limit: int = 10_000
     threads: Optional[int] = None
