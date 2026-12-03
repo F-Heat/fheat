@@ -37,6 +37,7 @@ from fheat_core.algorithms.network import (
     calculate_diameter_velocity_loss,
     calculate_glf,
     calculate_volumeflow,
+    fit_line,
     heat_loss_line,
 )
 from fheat_core.network.base import (
@@ -946,8 +947,6 @@ def pipe_regressions(pipe_info, supply_temperature: float, return_temperature: f
     Fitting only the pipes the area can need keeps the lines close to the
     prices of the small pipes most of the net is built with.
     """
-    from scipy import stats
-
     if pipe_info is None or not {COST_MAIN, COST_HOUSE_CONNECTION} <= set(pipe_info.columns):
         raise NetworkBackendError(
             f"topotherm needs pipe costs: the pipe catalogue lacks {COST_MAIN} or {COST_HOUSE_CONNECTION}.",
@@ -955,15 +954,13 @@ def pipe_regressions(pipe_info, supply_temperature: float, return_temperature: f
         )
     power = pipe_info["max_volumeFlow"].to_numpy(float) / calculate_volumeflow(1.0, supply_temperature, return_temperature)
 
-    def line(rows, y):
-        fit = stats.linregress(power[rows], y[rows])
-        return {"a": float(fit.slope), "b": float(fit.intercept), "r2": float(fit.rvalue**2)}
-
     route = _fit_rows(power, MAIN_PIPE_START, route_kw)
     house = _fit_rows(power, 0, house_kw)
+    route_cost = pd.to_numeric(pipe_info[COST_MAIN], errors="coerce").to_numpy(float)
+    house_cost = pd.to_numeric(pipe_info[COST_HOUSE_CONNECTION], errors="coerce").to_numpy(float)
     return {
-        "route": {**line(route, pd.to_numeric(pipe_info[COST_MAIN], errors="coerce").to_numpy(float)),
+        "route": {**fit_line(power[route], route_cost[route]),
                   "power_flow_max_kW": power[route], "power_flow_max_partload": 1},
-        "house": line(house, pd.to_numeric(pipe_info[COST_HOUSE_CONNECTION], errors="coerce").to_numpy(float)),
+        "house": fit_line(power[house], house_cost[house]),
         "losses": heat_loss_line(pipe_info, supply_temperature, return_temperature),
     }

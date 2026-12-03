@@ -62,8 +62,13 @@ def heat_loss_line(pipe_info: pd.DataFrame, htemp: float, ltemp: float) -> dict:
     pipes = pipe_info.iloc[MAIN_PIPE_START:]
     power = pipes["max_volumeFlow"].to_numpy(float) / calculate_volumeflow(1.0, htemp, ltemp)
     loss = np.array([calculate_velocity_loss(0.0, htemp, ltemp, 1.0, pipe)[2] / 8760 for _, pipe in pipes.iterrows()])
-    a, b = np.polyfit(power, loss, 1)
-    r2 = 1 - np.sum((loss - (a * power + b)) ** 2) / np.sum((loss - loss.mean()) ** 2)
+    return fit_line(power, loss)
+
+
+def fit_line(x, y) -> dict:
+    """Least-squares line ``y ≈ a·x + b`` with its coefficient of determination ``r2``."""
+    a, b = np.polyfit(x, y, 1)
+    r2 = 1 - np.sum((y - (a * x + b)) ** 2) / np.sum((y - np.mean(y)) ** 2)
     return {"a": float(a), "b": float(b), "r2": float(r2)}
 
 
