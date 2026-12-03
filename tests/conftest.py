@@ -94,6 +94,15 @@ def pipe_info_df():
 
 
 @pytest.fixture
+def priced_pipe_info_df(pipe_info_df):
+    """``pipe_info_df`` with standardised pipe costs [€/m], as the PCST needs them."""
+    return pipe_info_df.assign(
+        cost_main=[460.0, 485.0, 525.0, 580.0, 640.0, 720.0, 800.0],
+        **{"cost_h-connect": [230.0, 242.5, 262.5, 290.0, 320.0, 360.0, 400.0]},
+    )
+
+
+@pytest.fixture
 def temperature_series():
     """8760 hourly outdoor temperatures for one non-leap year."""
     idx = pd.date_range("2022-01-01 00:00", "2022-12-31 23:00", freq="h")

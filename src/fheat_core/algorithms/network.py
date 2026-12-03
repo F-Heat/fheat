@@ -35,15 +35,36 @@ def calculate_diameter_velocity_loss(
     return calculate_velocity_loss(volumeflow, htemp, ltemp, length, pipe_info.iloc[pipe_index(volumeflow, pipe_info, edge_type)])
 
 
+#: row of the pipe catalogue from which route pipes start; house connections may use every row
+MAIN_PIPE_START = 2
+
+
 def pipe_index(volumeflow: float, pipe_info: pd.DataFrame, edge_type: str) -> int:
     """Row of the smallest pipe in ``pipe_info`` that carries ``volumeflow``.
 
     House connections may use every pipe, other edges start at the third one.
     Beyond the largest pipe it is the largest.
     """
-    start_index = 0 if edge_type == cols.EDGE_TYPE_HOUSE_CONNECTION else 2
+    start_index = 0 if edge_type == cols.EDGE_TYPE_HOUSE_CONNECTION else MAIN_PIPE_START
     idx = pipe_info["max_volumeFlow"][start_index:].searchsorted(volumeflow, side="right") + start_index
     return int(min(idx, len(pipe_info) - 1))
+
+
+def heat_loss_line(pipe_info: pd.DataFrame, htemp: float, ltemp: float) -> dict:
+    """Heat loss of a pipe per metre [kW/m] as a line over its largest power P [kW]: ``a·P + b``.
+
+    Fitted to the route pipes of the catalogue (from ``MAIN_PIPE_START``): P
+    from ``max_volumeFlow``, the loss from the U-value as
+    :func:`calculate_velocity_loss` computes it. A pipe then carries what flows
+    behind it plus ``(a·P_in + b)·length``; every network method sizes its net
+    with it, topotherm also optimises with it.
+    """
+    pipes = pipe_info.iloc[MAIN_PIPE_START:]
+    power = pipes["max_volumeFlow"].to_numpy(float) / calculate_volumeflow(1.0, htemp, ltemp)
+    loss = np.array([calculate_velocity_loss(0.0, htemp, ltemp, 1.0, pipe)[2] / 8760 for _, pipe in pipes.iterrows()])
+    a, b = np.polyfit(power, loss, 1)
+    r2 = 1 - np.sum((loss - (a * power + b)) ** 2) / np.sum((loss - loss.mean()) ** 2)
+    return {"a": float(a), "b": float(b), "r2": float(r2)}
 
 
 def calculate_velocity_loss(

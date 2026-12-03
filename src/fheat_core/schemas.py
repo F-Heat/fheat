@@ -533,6 +533,8 @@ class ResultSummarySchema:
     optional_keys: tuple = (
         cols.CIVIL_COST_SHARE,
         cols.TOTAL_PIPE_COST,
+        cols.ANNUAL_REVENUE,
+        cols.ANNUAL_PROFIT,
         cols.TOTAL_CIVIL_COST,
         cols.MEAN_CIVIL_COST_FACTOR,
         # Present only when the adapter provides the potential layer

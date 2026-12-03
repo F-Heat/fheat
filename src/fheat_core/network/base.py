@@ -62,7 +62,8 @@ NO_ROUTABLE_STREETS = "no_routable_streets"      # no street may carry a pipe
 UNMATCHED_NODES = "unmatched_nodes"              # street/source endpoints not matched to a node
 SOLVER_UNAVAILABLE = "solver_unavailable"        # MILP solver not installed
 TOPOTHERM_UNAVAILABLE = "topotherm_unavailable"  # topotherm missing or not importable
-PCST_UNAVAILABLE = "pcst_unavailable"            # start solution "pcst" without pcst_fast installed
+PCST_UNAVAILABLE = "pcst_unavailable"            # PCST mode (or topotherm's economic start) without a working pcst_fast
+NO_PIPE_COSTS = "no_pipe_costs"                  # PCST mode: the pipe catalogue has no cost columns
 
 
 class NetworkBackendError(RuntimeError):

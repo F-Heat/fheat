@@ -22,6 +22,7 @@ import pandas as pd
 
 from fheat_core import columns as cols
 from fheat_core.algorithms.civil_cost import civil_factors_for_lines, cost_multiplier
+from fheat_core.config import annuity
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,21 @@ def civil_layers(state) -> list:
     ``road_surface`` from the last layer.
     """
     return [state.landuse_gdf, state.osm_surface_gdf]
+
+
+def annual_profit(e, demand_kwh: float, loss_kwh: float, pipe_cost_eur: float, power_glf_kw: float) -> float:
+    """Annual profit [€/a] of a network, the same rule for every network method.
+
+    Revenue for the heat demand minus the production of demand and losses,
+    the pipe investment and the source investment (for the design power with
+    simultaneity) as annuities; ``e`` is ``FHeatConfig.economics``.
+    """
+    return (
+        e.heat_price * demand_kwh
+        - e.source_price * (demand_kwh + loss_kwh)
+        - annuity(e.pipes_c_irr, e.pipes_lifetime) * pipe_cost_eur
+        - annuity(e.source_c_irr, e.source_lifetime) * e.source_c_inv * power_glf_kw
+    )
 
 
 def _unit_costs(net: pd.DataFrame, pipe_info: pd.DataFrame | None) -> pd.Series:

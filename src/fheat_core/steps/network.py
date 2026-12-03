@@ -17,7 +17,11 @@ from fheat_core.algorithms.under_buildings import mark_length_under_buildings
 from fheat_core.cancel import raise_if_cancelled
 from fheat_core.errors import NO_BUILDINGS, PipelineInputError
 from fheat_core.network import get_backend
-from fheat_core.network.costs import annotate_network_costs, civil_layers
+from fheat_core.algorithms.network import calculate_glf, heat_loss_line
+from fheat_core.config import NetworkMode
+from fheat_core.network.base import EMPTY_NETWORK, NetworkBackendError
+from fheat_core.network.costs import annotate_network_costs, annual_profit, civil_layers
+from fheat_core.network.recalculate import size_net
 from fheat_core.resources import resolve_pipe_info
 from fheat_core.schemas import NetSchema
 from fheat_core.selection import connected_mask
@@ -74,15 +78,53 @@ def run(state: PipelineState, config, adapter) -> PipelineState:
     state.network_analysis = {"seconds": seconds, **(backend.analysis or {})}
 
     NetSchema.validate(net_gdf)
-    net_gdf = mark_length_under_buildings(net_gdf, buildings, buildings_all)
-    net_gdf = annotate_network_costs(
-        net_gdf, layers, resolve_pipe_info(adapter), config.civil_cost_share
+    # every method's net is sized the same way: each pipe carries what flows behind it plus the heat losses
+    pipe_info = resolve_pipe_info(adapter)
+    net_gdf, _ = size_net(
+        net_gdf, source.geometry.iloc[0], pipe_info, config.supply_temperature, config.return_temperature,
+        heat_losses=heat_loss_line(pipe_info, config.supply_temperature, config.return_temperature),
     )
+    net_gdf = mark_length_under_buildings(net_gdf, buildings, buildings_all)
+    net_gdf = annotate_network_costs(net_gdf, layers, pipe_info, config.civil_cost_share)
+    if _economic(config):
+        _require_profit(net_gdf, buildings_out, config.economics)
 
     state.net_gdf = net_gdf
     state.buildings_gdf = _merge_connect(buildings_all, buildings_out)
     state.phase = Phase.NETWORK
     return state
+
+
+def _economic(config) -> bool:
+    """The backend connects only the buildings worth it (PCST, topotherm "economic")."""
+    if config.network_mode == NetworkMode.PCST.value:
+        return True
+    return config.network_mode == NetworkMode.EXPERT.value and config.topotherm.optimization_mode == "economic"
+
+
+def _require_profit(net_gdf, buildings, economics) -> None:
+    """An economic net must earn something: the profit of the RESULTS step (:func:`annual_profit`) must be positive.
+
+    Its backend chose the buildings with a simpler model; a net that does not
+    pay off by the full rule is reported as empty (``EMPTY_NETWORK``), before
+    the state changes. Without pipe costs there is no judgement.
+    """
+    if cols.PIPE_COST not in net_gdf.columns or net_gdf[cols.PIPE_COST].isna().any():
+        return
+    connected = buildings[buildings[cols.CONNECT] == 1] if cols.CONNECT in buildings.columns else buildings
+    profit = annual_profit(
+        economics,
+        float(connected[cols.HEAT_DEMAND].sum()),
+        float(net_gdf[cols.HEAT_LOSS].sum()),
+        float(net_gdf[cols.PIPE_COST].sum()),
+        float(net_gdf[cols.THERMAL_POWER].max()) * calculate_glf(len(connected)),
+    )
+    if profit <= 0:
+        raise NetworkBackendError(
+            f"No economic network: the best net found makes {profit:,.0f} €/a. Raise the heat price "
+            "or lower the production price, the interest rates or the source investment.",
+            code=EMPTY_NETWORK,
+        )
 
 
 def _merge_connect(buildings_all, buildings_out):

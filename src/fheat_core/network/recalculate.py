@@ -10,10 +10,10 @@ with the edited geometry, with the formulas of the network step:
 * GLF, volume flow, DN, velocity, heat losses and pipe costs.
 
 A house connection is input: its ``thermal_power`` is the power of its
-building and stays. Every other edge carries what flows behind it, by the
-rule of the backend that built the net (:func:`heat_loss_rule`): the sum of
-the house connections behind it (Dijkstra), or that plus topotherm's heat
-losses of every pipe on the way, ``(a · P_in + b) · length`` (topotherm). A DN chosen by hand (``nominal_diameter_manual``) stays
+building and stays. Every other edge carries what flows behind it: the
+house connections behind it plus the heat losses of every pipe on the way,
+``(a · P_in + b) · length`` (:func:`~fheat_core.algorithms.network.heat_loss_line`), for the nets of every
+network method. The network step sizes every new net the same way (:func:`size_net`). A DN chosen by hand (``nominal_diameter_manual``) stays
 while it carries the flow, else it is raised to the sized one. Pipes without
 a connection to the source carry nothing and keep their DN.
 
@@ -24,7 +24,6 @@ for the edited pipes (:func:`fheat_core.algorithms.civil_cost.civil_factors_for_
 """
 from __future__ import annotations
 
-import logging
 from collections import defaultdict
 
 import geopandas as gpd
@@ -41,11 +40,7 @@ from fheat_core.algorithms.network import (
     pipe_index,
 )
 from fheat_core.algorithms.under_buildings import line_ends
-from fheat_core.config import NetworkMode
-from fheat_core.network.base import NetworkBackendError
 from fheat_core.network.costs import annotate_network_costs
-
-logger = logging.getLogger(__name__)
 
 #: Distance [m] within which a pipe end that meets no other end joins the
 #: nearest one: an edit in a web map moves an untouched end by millimetres
@@ -66,10 +61,23 @@ def recalculate_net(
     civil_cost_share: float,
     heat_losses: dict | None = None,
 ) -> tuple[gpd.GeoDataFrame, dict]:
-    """``net`` with length, flows, DN, losses and costs following its geometry.
+    """``net`` with length, flows, DN, losses and costs following its geometry (:func:`size_net`, then the costs)."""
+    out, report = size_net(net, source, pipe_info, supply_temperature, return_temperature, heat_losses)
+    return annotate_network_costs(out, None, pipe_info, civil_cost_share), report
 
-    ``heat_losses`` are the coefficients ``a``, ``b`` of :func:`heat_loss_rule`
-    for a net of topotherm; without them an edge carries the plain sum.
+
+def size_net(
+    net: gpd.GeoDataFrame,
+    source,
+    pipe_info: pd.DataFrame,
+    supply_temperature: float,
+    return_temperature: float,
+    heat_losses: dict | None = None,
+) -> tuple[gpd.GeoDataFrame, dict]:
+    """``net`` with length, flows, DN and heat losses following its geometry, without costs.
+
+    ``heat_losses`` are the coefficients ``a``, ``b`` of :func:`~fheat_core.algorithms.network.heat_loss_line`;
+    without them an edge carries the plain sum.
 
     ``source`` is the heat source (a shapely point in the CRS of the net); the
     net starts at the pipe ends on it (``NODE_TOLERANCE``), without one every
@@ -148,24 +156,7 @@ def recalculate_net(
         out[column] = [v[k] for v in values]
     if raised:  # only the raised pipes lose the mark; pipes without one stay without
         out.loc[out.index[raised], cols.NOMINAL_DIAMETER_MANUAL] = False
-    return annotate_network_costs(out, None, pipe_info, civil_cost_share), report
-
-
-def heat_loss_rule(config) -> dict | None:
-    """How an edge's power grows with the pipes behind it, for the backend of ``config``.
-
-    topotherm's heat losses ``{"a", "b"}`` (:func:`~fheat_core.network.topotherm_backend.heat_loss_regression`)
-    for its nets, None (the plain sum) for every other backend.
-    """
-    if config.network_mode != NetworkMode.EXPERT.value:
-        return None
-    from fheat_core.network.topotherm_backend import heat_loss_regression
-
-    try:
-        return heat_loss_regression(config)
-    except NetworkBackendError as exc:  # an edit must not fail: the sum is the next best rule
-        logger.warning("topotherm not available, the net is recalculated without its heat losses: %s", exc)
-        return None
+    return out, report
 
 
 def _power_with_losses(graph, distance, paths, is_house, stored_power, stored_length, length, losses):

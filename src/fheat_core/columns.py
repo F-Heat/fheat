@@ -304,6 +304,8 @@ SUPPLY_TEMPERATURE = "supply_temperature_c"                        # supply temp
 RETURN_TEMPERATURE = "return_temperature_c"                        # return temperature [°C]
 CIVIL_COST_SHARE = "civil_cost_share"                              # civil works share of the pipe costs (config)
 TOTAL_PIPE_COST = "total_pipe_cost_eur"                            # pipe investment [€]
+ANNUAL_REVENUE = "annual_revenue_eur_a"                            # heat price × heat demand [€/a]
+ANNUAL_PROFIT = "annual_profit_eur_a"                              # revenue − production − pipe and source annuities [€/a]
 TOTAL_CIVIL_COST = "total_civil_cost_eur"                          # civil works part of the pipe investment [€]
 MEAN_CIVIL_COST_FACTOR = "mean_civil_cost_factor"                  # civil works factor, weighted by length
 # present only when the adapter provides the potential layer (algorithms/potentials.py)
@@ -631,6 +633,8 @@ SUMMARY_LABELS_DE: dict[str, str] = {
     CIVIL_COST_SHARE: "Tiefbauanteil der Rohrkosten",
     TOTAL_PIPE_COST: "Investition Rohrleitungen [€]",
     TOTAL_CIVIL_COST: "davon Tiefbau [€]",
+    ANNUAL_REVENUE: "Jährlicher Erlös [€/a]",
+    ANNUAL_PROFIT: "Jährlicher Gewinn [€/a]",
     MEAN_CIVIL_COST_FACTOR: "Mittlerer Tiefbaufaktor",
     TOTAL_ONG_POTENTIAL: "Potenzial oberflächennahe Geothermie der Baublöcke [MWh/a]",
     TOTAL_MTG_POTENTIAL: "Potenzial mitteltiefe Geothermie (Sonden) der Baublöcke [MWh/a]",

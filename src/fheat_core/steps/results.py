@@ -8,12 +8,13 @@ import pandas as pd
 from shapely.ops import unary_union
 
 from fheat_core import columns as cols
-from fheat_core.algorithms.network import calculate_glf
+from fheat_core.algorithms.network import calculate_glf, heat_loss_line
 from fheat_core.algorithms.potentials import heat_source_summary, potential_summary
 from fheat_core.algorithms.slp import build_load_profile
 from fheat_core.algorithms.summary import network_length_split, summarize_buildings, summarize_pipes
 from fheat_core.errors import NET_DISCONNECTED, PipelineInputError
-from fheat_core.network.recalculate import heat_loss_rule, recalculate_net
+from fheat_core.network.costs import annual_profit
+from fheat_core.network.recalculate import recalculate_net
 from fheat_core.resources import load_default_holidays, load_default_temperature, resolve_pipe_info
 from fheat_core.schemas import (
     LOAD_PROFILE_SCHEMA,
@@ -83,6 +84,7 @@ def run(state: PipelineState, config, adapter) -> PipelineState:
     }
     summary.update(_temperature_summary(temperature_year, config.year, fallback_reason))
     summary.update(_civil_cost_summary(net_gdf, config.civil_cost_share))
+    summary.update(_profit_summary(summary, config.economics, net_gdf))
     summary.update(potential_summary(
         buildings, state.geothermal_blocks_gdf, state.geothermal_deep_gdf, state.solar_thermal_gdf
     ))
@@ -128,10 +130,11 @@ def _recalculated_net(state: PipelineState, config, adapter):
     if state.source_gdf is None or state.source_gdf.empty or net_gdf.empty:
         return net_gdf
     source = state.source_gdf.to_crs(net_gdf.crs).geometry.iloc[0]
+    pipe_info = resolve_pipe_info(adapter)
     net_gdf, report = recalculate_net(
-        net_gdf, source, resolve_pipe_info(adapter),
+        net_gdf, source, pipe_info,
         config.supply_temperature, config.return_temperature, config.civil_cost_share,
-        heat_losses=heat_loss_rule(config),
+        heat_losses=heat_loss_line(pipe_info, config.supply_temperature, config.return_temperature),
     )
     if report["disconnected"]:
         raise PipelineInputError(
@@ -192,6 +195,22 @@ def _temperature_summary(temperature_year: TemperatureYear, year: int, fallback_
     out[cols.HEATING_DEGREE_DAYS] = round(heating_degree_days(series))
     if fallback_reason:
         out[cols.TEMPERATURE_FALLBACK_REASON] = fallback_reason
+    return out
+
+
+def _profit_summary(summary: dict, e, net_gdf) -> dict:
+    """Annual revenue (heat price × heat demand) and profit (:func:`annual_profit`) [€/a].
+
+    The profit is left out unless every pipe has its costs, as a missing one would overstate it.
+    """
+    demand = summary[cols.TOTAL_HEAT_DEMAND] * 1000  # kWh/a
+    out = {cols.ANNUAL_REVENUE: round(e.heat_price * demand, 2)}
+    if cols.TOTAL_PIPE_COST not in summary or net_gdf[cols.PIPE_COST].isna().any():
+        return out
+    profit = annual_profit(
+        e, demand, summary[cols.TOTAL_LOSS] * 1000, summary[cols.TOTAL_PIPE_COST], summary[cols.TOTAL_POWER_GLF]
+    )
+    out[cols.ANNUAL_PROFIT] = round(profit, 2)
     return out
 
 

@@ -14,7 +14,7 @@ import pytest
 from shapely.geometry import LineString, Point, Polygon, box
 
 from fheat_core import columns as cols
-from fheat_core.config import FHeatConfig
+from fheat_core.config import FHeatConfig, annuity
 from fheat_core.errors import NET_DISCONNECTED, NO_BUILDINGS, PipelineInputError
 from fheat_core.schemas import SchemaError
 from fheat_core.state import Phase, PipelineState
@@ -573,6 +573,27 @@ class TestCivilCosts:
         assert s["total_civil_cost_eur"] < s["total_pipe_cost_eur"]
         assert s["mean_civil_cost_factor"] > 1.0
         assert state.pipe_summary_df[cols.PIPE_COST].sum() == pytest.approx(s["total_pipe_cost_eur"], abs=0.01)
+        # the same profit rule for every network method (FHeatConfig.economics)
+        e = cfg.economics
+        demand, loss = s["total_heat_demand_mwh_a"] * 1000, s["total_loss_mwh_a"] * 1000
+        expected = (
+            e.heat_price * demand - e.source_price * (demand + loss)
+            - annuity(e.pipes_c_irr, e.pipes_lifetime) * s["total_pipe_cost_eur"]
+            - annuity(e.source_c_irr, e.source_lifetime) * e.source_c_inv * s["total_power_glf_kw"]
+        )
+        assert s["annual_profit_eur_a"] == pytest.approx(expected, abs=0.01)
+        assert s["annual_revenue_eur_a"] == pytest.approx(e.heat_price * demand, abs=0.01)
+
+    def test_no_profit_when_a_pipe_has_no_costs(self, buildings_gdf, streets_gdf, parcels_gdf, source_gdf,
+                                                 temperature_series, cfg):
+        from fheat_core.steps.results import _profit_summary
+
+        state = self._run(self._adapter(buildings_gdf, streets_gdf, parcels_gdf, source_gdf, temperature_series), cfg)
+        net = state.net_gdf.copy()
+        assert "annual_profit_eur_a" in _profit_summary(state.result_summary, cfg.economics, net)
+        net.loc[net.index[0], cols.PIPE_COST] = float("nan")  # a DN without costs in the catalogue
+        summary = _profit_summary(state.result_summary, cfg.economics, net)
+        assert "annual_profit_eur_a" not in summary and "annual_revenue_eur_a" in summary
 
     def test_without_layers_the_factor_is_one(self, buildings_gdf, streets_gdf, parcels_gdf,
                                               source_gdf, temperature_series, cfg):

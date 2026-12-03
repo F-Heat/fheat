@@ -151,11 +151,24 @@ def test_with_topotherms_losses_a_longer_house_connection_raises_the_power_to_th
     assert after.loc[_row(full, "A", "B"), cols.THERMAL_POWER] == pytest.approx(before.loc[_row(full, "A", "B"), cols.THERMAL_POWER])
 
 
-def test_only_a_net_of_topotherm_has_heat_losses():
+def test_every_net_carries_the_heat_losses(pipe_info_df, buildings_gdf, streets_gdf, parcels_gdf, source_gdf,
+                                           temperature_series):
     from fheat_core.config import FHeatConfig
-    from fheat_core.network.recalculate import heat_loss_rule
+    from fheat_core.algorithms.network import heat_loss_line
+    from fheat_core.state import Phase, PipelineState
+    from fheat_core.steps import network as network_step
+    from tests.conftest import StubAdapter
 
-    assert heat_loss_rule(FHeatConfig()) is None
+    rule = heat_loss_line(pipe_info_df, 80.0, 50.0)
+    assert rule["a"] > 0 and rule["b"] > 0
+    # a Dijkstra net: the pipe at the source carries the buildings plus the losses of the pipes behind it
+    adapter = StubAdapter(buildings_gdf, streets_gdf, parcels_gdf, source_gdf, pipe_info=pipe_info_df,
+                          temperature=temperature_series, holidays={})
+    state = PipelineState(phase=Phase.STATUS, buildings_gdf=buildings_gdf, streets_gdf=streets_gdf,
+                          parcels_gdf=parcels_gdf, source_gdf=source_gdf)
+    net = network_step.run(state, FHeatConfig(), adapter).net_gdf
+    house = net[cols.TYPE] == cols.EDGE_TYPE_HOUSE_CONNECTION
+    assert net[cols.THERMAL_POWER].max() > net.loc[house, cols.THERMAL_POWER].sum()
 
 
 def test_a_dn_chosen_by_hand_stays_while_it_carries_the_flow():

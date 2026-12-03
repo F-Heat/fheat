@@ -54,11 +54,7 @@ class SteinerBackend(DijkstraBackend):
         if start not in G:
             return super()._network(G, buildings, source, pipe_info, civil_layers, config)  # empty, as Phase 0
         edges = list(G.edges(data=cols.LENGTH))
-        multiplier = np.ones(len(edges))
-        if usable_layers(civil_layers):
-            lines = gpd.GeoSeries([LineString([u, v]) for u, v, _ in edges], crs=buildings.crs)
-            factor = civil_factors_for_lines(lines, civil_layers, crs=buildings.crs)[cols.CIVIL_COST_FACTOR]
-            multiplier = np.atleast_1d(cost_multiplier(factor.to_numpy(), config.civil_cost_share))
+        multiplier = civil_multipliers(edges, buildings.crs, civil_layers, config.civil_cost_share)
         mult, cost = {}, {}
         for (u, v, length), m in zip(edges, multiplier):
             mult[u, v] = mult[v, u] = m
@@ -88,6 +84,15 @@ class SteinerBackend(DijkstraBackend):
         # the weight it chose, "phase0" when Phase 0's own net won (see PipelineState.network_analysis)
         self.analysis = {"path_weight": best[1]}
         return best[2]
+
+
+def civil_multipliers(edges, crs, civil_layers, civil_cost_share):
+    """Civil works multiplier m = (1 − s) + s·f of every edge ``(u, v, …)``; 1 without usable layers."""
+    if not usable_layers(civil_layers):
+        return np.ones(len(edges))
+    lines = gpd.GeoSeries([LineString([u, v]) for u, v, *_ in edges], crs=crs)
+    factor = civil_factors_for_lines(lines, civil_layers, crs=crs)[cols.CIVIL_COST_FACTOR]
+    return np.atleast_1d(cost_multiplier(factor.to_numpy(), civil_cost_share))
 
 
 def pipe_cost(net, pipe_info, mult):

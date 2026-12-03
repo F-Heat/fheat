@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from typing import ClassVar, Optional
 
@@ -11,7 +11,38 @@ class NetworkMode(str, Enum):
 
     PHASE0 = "phase0"   # shortest path (Dijkstra) — historical default
     STEINER = "steiner"  # Steiner tree / shortest path trade-off (steiner_path_weight)
+    PCST = "pcst"       # prize-collecting Steiner tree: only buildings worth their pipes (FHeatConfig.economics)
     EXPERT = "expert"   # topotherm single-time-step MILP
+
+
+def annuity(rate: float, years: float) -> float:
+    """Annuity factor [1/a] of an investment over ``years`` at interest ``rate``."""
+    return 1 / years if rate == 0 else rate / (1 - (1 + rate) ** -years)
+
+
+@dataclass
+class EconomicsConfig:
+    """Prices and annuity parameters of the economic network modes.
+
+    Read by ``NetworkMode.PCST``, by topotherm (``NetworkMode.EXPERT``) and by
+    the RESULTS step for the annual profit of every network.
+    """
+
+    heat_price: float = 120e-3      # €/kWh (revenue)
+    source_price: float = 80e-3     # €/kWh (variable production cost)
+    source_c_inv: float = 0.0       # €/kW  (source investment)
+    source_c_irr: float = 0.08      # interest rate, sources
+    source_lifetime: float = 40.0   # years
+    pipes_c_irr: float = 0.08       # interest rate, piping
+    pipes_lifetime: float = 40.0    # years
+
+    def __post_init__(self) -> None:
+        for name in ("heat_price", "source_price", "source_c_inv", "source_c_irr", "pipes_c_irr"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"{name} must be >= 0.")
+        for name in ("source_lifetime", "pipes_lifetime"):
+            if getattr(self, name) <= 0:
+                raise ValueError(f"{name} must be > 0.")
 
 
 @dataclass
@@ -25,10 +56,11 @@ class TopothermConfig:
 
     # --- what to optimise -------------------------------------------------
     optimization_mode: str = "economic"   # "economic" | "forced"
-    start_solution: str = "none"          # "none" | "pcst"
-    """"pcst": a prize-collecting Steiner tree (pcst_fast) is evaluated with
+    start_solution: str = "heuristic"     # "heuristic" | "none"
+    """"heuristic": the net of the heuristic of the same mode ("forced": Steiner
+    tree with steiner_path_weight 0, "economic": PCST) is evaluated with
     topotherm's model and handed to the solver as its first solution (upper
-    bound). Needs the pcst_fast package; the start is passed to HiGHS and SCIP only."""
+    bound). The start is passed to HiGHS and SCIP only."""
 
     # --- solver -----------------------------------------------------------
     solver: str = "scip_persistent"       # Pyomo name, e.g. "scip_persistent" | "highs" | "gurobi"
@@ -38,12 +70,7 @@ class TopothermConfig:
     """Threads the solver may use; None keeps the solver's own default.
     Set it when several calculations share one machine."""
 
-    # --- physical boundary conditions ------------------------------------
-    ambient_temperature: float = -12.0        # °C, design outdoor temperature
-    ground_thermal_conductivity: float = 2.4  # W/(m·K)
-    max_pressure_loss: float = 250.0          # Pa/m
-    pipe_depth: float = 2.0                   # m
-    pipe_roughness: float = 1e-5              # m
+    # pipe capacities, costs and heat losses: F|Heat's pipe catalogue (topotherm_backend.pipe_regressions)
 
     # --- geometry preprocessing ------------------------------------------
     connection_buffer: Optional[float] = None
@@ -51,15 +78,8 @@ class TopothermConfig:
     the house connections to a shared node at an angle; buildings are now
     always connected at right angles to the street."""
 
-    # --- economics --------------------------------------------------------
-    heat_price: float = 120e-3      # €/kW  (revenue)
-    source_price: float = 80e-3     # €/kW  (variable production cost)
-    source_c_inv: float = 0.0       # €/kW  (source investment)
-    source_c_irr: float = 0.08      # interest rate, sources
-    source_lifetime: float = 40.0   # years
+    # --- economics: FHeatConfig.economics; only the source's power bound is topotherm's own
     source_max_power: float = 1e6   # kW
-    pipes_c_irr: float = 0.08       # interest rate, piping
-    pipes_lifetime: float = 40.0    # years
 
     # --- escape hatch -----------------------------------------------------
     settings_yaml: Optional[str] = None
@@ -67,7 +87,7 @@ class TopothermConfig:
     above then override it. Use only for parameters not exposed here."""
 
     _ALLOWED_MODES: ClassVar[frozenset] = frozenset({"economic", "forced"})
-    _ALLOWED_STARTS: ClassVar[frozenset] = frozenset({"none", "pcst"})
+    _ALLOWED_STARTS: ClassVar[frozenset] = frozenset({"none", "heuristic"})
 
     def __post_init__(self) -> None:
         if self.optimization_mode not in self._ALLOWED_MODES:
@@ -111,6 +131,8 @@ class FHeatConfig:
     # Which algorithm builds the network
     network_mode: str = NetworkMode.PHASE0.value
     topotherm: Optional[TopothermConfig] = None
+    # Prices of the economic modes (PCST, topotherm)
+    economics: EconomicsConfig = field(default_factory=EconomicsConfig)
     # Steiner mode only: weight of the route from the source when a building
     # is attached. 0 = least total network (Steiner tree), 1 = every building
     # on its shortest route (as Phase 0); in between trades network length

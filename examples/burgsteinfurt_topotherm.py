@@ -32,7 +32,7 @@ from pathlib import Path
 import geopandas as gpd
 
 from fheat_core import columns as cols
-from fheat_core.config import FHeatConfig, NetworkMode, TopothermConfig
+from fheat_core.config import EconomicsConfig, FHeatConfig, NetworkMode, TopothermConfig
 from fheat_core.orchestrator import FHeatOrchestrator
 from fheat_core.state import Phase
 from fheat_nrw.adapter.data_adapter import NRWDataAdapter
@@ -73,10 +73,11 @@ config = FHeatConfig(
     topotherm=TopothermConfig(
         optimization_mode="economic",  # "economic" (Default) | "forced"
         solver="highs",                # pip install highspy
+    ),
+    economics=EconomicsConfig(
         heat_price=150e-3,             # €/kWh Erlös
         source_price=50e-3,            # €/kWh variable Erzeugungskosten
         pipes_lifetime=40.0,           # Jahre
-        ambient_temperature=-12.0,     # °C Auslegungsaußentemperatur
     ),
 )
 

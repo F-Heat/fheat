@@ -25,6 +25,7 @@ import time
 import geopandas as gpd
 import networkx as nx
 import numpy as np
+import pandas as pd
 import shapely
 from shapely.geometry import LineString
 
@@ -32,13 +33,16 @@ from fheat_core import columns as cols
 from fheat_core.algorithms.civil_cost import civil_factors_for_lines, cost_multiplier, usable_layers
 from fheat_core.cancel import CalculationCancelled, current_check, raise_if_cancelled
 from fheat_core.algorithms.network import (
+    MAIN_PIPE_START,
     calculate_diameter_velocity_loss,
     calculate_glf,
     calculate_volumeflow,
+    heat_loss_line,
 )
 from fheat_core.network.base import (
     EMPTY_NETWORK,
     NO_OPTIMAL_SOLUTION,
+    NO_PIPE_COSTS,
     NO_ROUTABLE_STREETS,
     SOLVER_UNAVAILABLE,
     SOURCE_ON_STREET,
@@ -48,6 +52,9 @@ from fheat_core.network.base import (
     NetworkBackend,
     NetworkBackendError,
 )
+from fheat_core.config import annuity
+from fheat_core.network.costs import COST_HOUSE_CONNECTION, COST_MAIN
+from fheat_core.network.start_solution import candidate_lambda, heuristic_net
 from fheat_core.resources import resolve_pipe_info
 
 logger = logging.getLogger(__name__)
@@ -240,24 +247,16 @@ def _set_instance(opt, model) -> None:
         setattr(config, key, value)
 
 
-def _pcst_start(model, mat, settings, regression_inst, tcfg, analysis):
-    """``(variable, value)`` of every model variable for the PCST network, or None without a feasible one.
+def _fixed_start(model, lam, settings, tcfg, analysis):
+    """``(variable, value)`` of every model variable for the start net ``lam``, or None without a feasible one.
 
-    The PCST's edges are fixed in topotherm's model and the rest (flows, source
-    power, costs) is solved with them, so the start is feasible for the MILP.
-    ``analysis`` gets the PCST time, the time of that solve and the PCST
-    network's profit (see ``PipelineState.network_analysis``).
+    The start net's edges (``(lambda_ij, lambda_ji)``) are fixed in topotherm's
+    model and the rest (flows, source power, costs) is solved with them, so the
+    start is feasible for the MILP. ``analysis`` gets the time of that solve
+    and the start net's profit (see ``PipelineState.network_analysis``).
     """
     import pyomo.environ as pyo
 
-    from fheat_core.network.pcst_start import pcst_lambda
-
-    started = time.perf_counter()
-    lam = pcst_lambda(mat, settings.economics, regression_inst, tcfg.optimization_mode == "forced")
-    analysis["pcst_seconds"] = time.perf_counter() - started
-    if lam is None:
-        logger.info("The PCST connects no building; topotherm starts without a start solution.")
-        return None
     lam_ij, lam_ji = lam
     for k in model.set_n_i:
         model.lambda_["ij", k].fix(float(lam_ij[k]))
@@ -267,13 +266,13 @@ def _pcst_start(model, mat, settings, regression_inst, tcfg, analysis):
         _set_solver_limits(opt, settings.solver.time_limit, settings.solver.mip_gap, tcfg.threads)
         started = time.perf_counter()
         result = opt.solve(model, tee=False, load_solutions=False)
-        analysis["pcst_fixed_seconds"] = time.perf_counter() - started
+        analysis["start_fixed_seconds"] = time.perf_counter() - started
         cond = result.solver.termination_condition
         if cond != pyo.TerminationCondition.optimal:
-            logger.warning("topotherm's model with the PCST network gave no optimum (%s); no start solution.", cond)
+            logger.warning("topotherm's model with the start net gave no optimum (%s); no start solution.", cond)
             return None
         model.solutions.load_from(result)
-        analysis["pcst_profit"] = -float(pyo.value(model.obj))
+        analysis["start_profit"] = -float(pyo.value(model.obj))
         return [(v, v.value) for v in model.component_data_objects(pyo.Var) if v.value is not None]
     finally:
         model.lambda_.unfix()
@@ -406,30 +405,40 @@ def _tighten_big_m(model, mat, regression_losses) -> None:
                 v.setub(max(big_m, v.lb or 0.0))
 
 
-def _weigh_pipe_capex(model, mat, regression_inst, economics) -> None:
-    """Replace topotherm's pipe CAPEX constraint by one weighted with mat["civil_m"].
+def _house_connections(mat) -> np.ndarray:
+    """True for every candidate edge that ends at a building (sink)."""
+    a_i = np.asarray(mat["a_i"])
+    sinks = set(np.argmax(np.asarray(mat["a_c"]) != 0, axis=0).tolist())
+    start, end = np.argmax(a_i == 1, axis=0), np.argmax(a_i == -1, axis=0)
+    return np.array([int(u) in sinks or int(v) in sinks for u, v in zip(start, end)])
+
+
+def _weigh_pipe_capex(model, mat, regressions, economics) -> None:
+    """Replace topotherm's pipe CAPEX constraint by F|Heat's: own lines for house connections and routes.
 
     topotherm 0.6.0 prices every candidate edge k with (a·P_k + b·λ_k)·l_k in
     ``model.capex_pipe_constr`` (single time step 0, P indexed
-    [dir, "in", k, t], lambda_ indexed [dir, k]). The civil works multiplier
-    m_k scales that whole term — the same m the net's pipe_cost uses. The
-    regression a, b itself stays topotherm's.
+    [dir, "in", k, t], lambda_ indexed [dir, k]), with one line for all
+    edges. Here an edge to a building takes the house connection line, every
+    other edge the route line (:func:`pipe_regressions`), and the civil works
+    multiplier mat["civil_m"] (1 without layers) scales the term — the same m
+    the net's pipe_cost uses.
     """
     import pyomo.environ as pyo
-    from topotherm.models.calc import annuity
 
-    a = float(regression_inst["a"])
-    b = float(regression_inst["b"])
+    house = _house_connections(mat)
     # plain floats: numpy scalars on the left of a pyomo expression misbehave
+    a = [float(regressions["house" if h else "route"]["a"]) for h in house]
+    b = [float(regressions["house" if h else "route"]["b"]) for h in house]
     l_i = [float(v) for v in np.asarray(mat["l_i"], dtype=float)]
-    m = [float(v) for v in np.asarray(mat["civil_m"], dtype=float)]
+    m = [float(v) for v in np.asarray(mat["civil_m"], dtype=float)] if "civil_m" in mat else [1.0] * len(l_i)
     pipe_annuity = float(annuity(economics.pipes_c_irr, economics.pipes_lifetime))
 
     def _rule(mdl):
         return mdl.capex_pipes == sum(
             (
-                a * (mdl.P["ij", "in", k, 0] + mdl.P["ji", "in", k, 0])
-                + b * (mdl.lambda_["ij", k] + mdl.lambda_["ji", k])
+                a[k] * (mdl.P["ij", "in", k, 0] + mdl.P["ji", "in", k, 0])
+                + b[k] * (mdl.lambda_["ij", k] + mdl.lambda_["ji", k])
             )
             * l_i[k]
             * m[k]
@@ -437,7 +446,7 @@ def _weigh_pipe_capex(model, mat, regression_inst, economics) -> None:
         ) * pipe_annuity
 
     model.del_component(model.capex_pipe_constr)
-    model.capex_pipe_constr = pyo.Constraint(rule=_rule, doc="CAPEX Pipe (civil works weighted)")
+    model.capex_pipe_constr = pyo.Constraint(rule=_rule, doc="CAPEX Pipe (F|Heat catalogue, civil works weighted)")
 
 
 class TopothermBackend(NetworkBackend):
@@ -459,8 +468,20 @@ class TopothermBackend(NetworkBackend):
         raise_if_cancelled()
         civil = self._candidate_civil_factors(mat, gdf_edges, civil_layers, buildings.crs, config)
         settings = self._build_settings(tt, config)
+        power = pd.to_numeric(buildings[cols.THERMAL_POWER], errors="coerce").fillna(0.0)
+        regressions = pipe_regressions(
+            pipe_info, config.supply_temperature, config.return_temperature,
+            route_kw=float(power.sum()), house_kw=float(power.max()),
+        )
+        # F|Heat sizes the source with simultaneity: the same for the whole area, as topotherm's model is linear
+        settings.economics.source_c_inv = [float(config.economics.source_c_inv) * calculate_glf(len(buildings))]
         self.analysis = {}
-        model, opt_mats, self.time_limit_solution = self._solve(tt, mat, settings, tcfg, self.analysis)
+        start = None
+        if tcfg.start_solution == "heuristic":
+            start = self._heuristic_start(buildings, streets, source, config, adapter, civil_layers, mat, gdf_edges)
+        model, opt_mats, self.time_limit_solution = self._solve(
+            tt, mat, settings, tcfg, self.analysis, start, regressions
+        )
         nodes_df, edges_df = tt.postprocessing.to_dataframe(opt_mats, mat)
         raise_if_cancelled()
 
@@ -471,6 +492,20 @@ class TopothermBackend(NetworkBackend):
         )
         buildings = self._writeback_connect(buildings, edges_df, nodes_df)
         return net_gdf, buildings
+
+    def _heuristic_start(self, buildings, streets, source, config, adapter, civil_layers, mat, gdf_edges):
+        """``(lambda_ij, lambda_ji)`` of the heuristic's net, or None; ``self.analysis`` gets its time."""
+        started = time.perf_counter()
+        try:
+            net = heuristic_net(buildings, streets, source, config, adapter, civil_layers)
+            lam = candidate_lambda(net, gdf_edges, mat) if not net.empty else None
+        except Exception as exc:  # noqa: BLE001 — the start only helps; a cancel (BaseException) still stops
+            logger.warning("No start solution: %s", exc, exc_info=not isinstance(exc, NetworkBackendError))
+            lam = None
+        self.analysis["start_seconds"] = time.perf_counter() - started
+        if lam is None:
+            logger.info("The heuristic connects no building; topotherm starts without a start solution.")
+        return lam
 
     # -- step 1: FHeat frames -> topotherm frames -------------------------
 
@@ -586,43 +621,40 @@ class TopothermBackend(NetworkBackend):
         else:
             settings = tt.settings.Settings()
 
-        # FHeatConfig stays the single source of truth for the temperatures.
+        # FHeatConfig stays the single source of truth for the temperatures;
+        # the pipes come from F|Heat's catalogue (pipe_regressions), not from settings.piping
         settings.temperatures.supply = float(config.supply_temperature)
         settings.temperatures.return_ = float(config.return_temperature)
-        settings.temperatures.ambient = float(tcfg.ambient_temperature)
-
-        settings.ground.thermal_conductivity = float(tcfg.ground_thermal_conductivity)
-        settings.piping.max_pr_loss = float(tcfg.max_pressure_loss)
-        settings.piping.depth = float(tcfg.pipe_depth)
-        settings.piping.roughness = float(tcfg.pipe_roughness)
 
         settings.solver.mip_gap = float(tcfg.mip_gap)
         settings.solver.time_limit = int(tcfg.time_limit)
 
-        e = settings.economics
-        e.heat_price = float(tcfg.heat_price)
-        e.source_price = [[float(tcfg.source_price)]]
-        e.source_c_inv = [float(tcfg.source_c_inv)]
-        e.source_c_irr = [float(tcfg.source_c_irr)]
-        e.source_lifetime = [float(tcfg.source_lifetime)]
+        c, e = config.economics, settings.economics
+        e.heat_price = float(c.heat_price)
+        e.source_price = [[float(c.source_price)]]
+        e.source_c_inv = [float(c.source_c_inv)]
+        e.source_c_irr = [float(c.source_c_irr)]
+        e.source_lifetime = [float(c.source_lifetime)]
         e.source_max_power = [float(tcfg.source_max_power)]
-        e.pipes_c_irr = float(tcfg.pipes_c_irr)
-        e.pipes_lifetime = float(tcfg.pipes_lifetime)
+        e.pipes_c_irr = float(c.pipes_c_irr)
+        e.pipes_lifetime = float(c.pipes_lifetime)
         return settings
 
     # -- step 4: solve -----------------------------------------------------
 
     @staticmethod
-    def _solve(tt, mat, settings, tcfg, analysis):
-        """Solve topotherm's model; ``analysis`` gets the solver time and the profit (see ``PipelineState.network_analysis``)."""
+    def _solve(tt, mat, settings, tcfg, analysis, start, regressions):
+        """Solve topotherm's model; ``analysis`` gets the solver time and the profit (see ``PipelineState.network_analysis``).
+
+        ``start``: ``(lambda_ij, lambda_ji)`` of a net handed to the solver as its
+        first solution, or None. ``regressions``: :func:`pipe_regressions`.
+        """
         import pyomo.environ as pyo
 
-        r_cap = tt.hydraulic.regression_thermal_capacity(settings)
-        r_loss = tt.hydraulic.regression_heat_losses(settings, r_cap)
+        r_cap, r_loss = regressions["route"], regressions["losses"]
         logger.info(
-            "topotherm regression R²: capacity %.4f, losses %.4f",
-            float(r_cap["r2"]),
-            float(r_loss["r2"]),
+            "Pipe model R²: routes %.4f, house connections %.4f, losses %.4f",
+            r_cap["r2"], regressions["house"]["r2"], r_loss["r2"],
         )
         raise_if_cancelled()
 
@@ -634,8 +666,7 @@ class TopothermBackend(NetworkBackend):
             regression_inst=r_cap,
             regression_losses=r_loss,
         )
-        if "civil_m" in mat:
-            _weigh_pipe_capex(model, mat, r_cap, settings.economics)
+        _weigh_pipe_capex(model, mat, regressions, settings.economics)
         _tighten_big_m(model, mat, r_loss)
         opt = pyo.SolverFactory(tcfg.solver)
         if not opt.available(False):
@@ -645,17 +676,18 @@ class TopothermBackend(NetworkBackend):
                 code=SOLVER_UNAVAILABLE,
             )
         started = time.perf_counter()
-        start = _pcst_start(model, mat, settings, r_cap, tcfg, analysis) if tcfg.start_solution == "pcst" else None
-        # the time limit covers the PCST start too, so the job stays inside its worker limit
-        time_limit = max(1.0, settings.solver.time_limit - (time.perf_counter() - started))
+        values = _fixed_start(model, start, settings, tcfg, analysis) if start is not None else None
+        # the time limit covers the start solution too, so the job stays inside its worker limit
+        used = time.perf_counter() - started + analysis.get("start_seconds", 0.0)
+        time_limit = max(1.0, settings.solver.time_limit - used)
         raise_if_cancelled()
         _set_solver_limits(opt, time_limit, settings.solver.mip_gap, tcfg.threads)
         raise_if_cancelled()
         # from here: the solver's instance of the model is built in every case
         started = time.perf_counter()
         stopped = _interrupt_on_cancel(opt, model)
-        if start is not None:
-            analysis["pcst_start_ok"] = _set_start(opt, model, start)
+        if values is not None:
+            analysis["start_ok"] = _set_start(opt, model, values)
         raise_if_cancelled()
         # loaded only once it is optimal: Pyomo's newer interface raises when
         # the time limit ends the run before any feasible solution
@@ -884,14 +916,54 @@ class TopothermBackend(NetworkBackend):
         return out
 
 
-def heat_loss_regression(config) -> dict:
-    """topotherm's heat losses of a pipe for ``config``: ``(a · P_in + b) · length`` [kW].
+def _fit_rows(power, first: int, need_kw: float | None) -> slice:
+    """Catalogue rows from ``first`` to the first one that carries ``need_kw`` and one more.
 
-    The linear fit topotherm sizes its net with (``regression_heat_losses``,
-    the same settings as :meth:`TopothermBackend.build`): a pipe carries what
-    flows behind it plus these losses. Fast, no optimisation.
+    The extra row leaves room for the heat losses; without ``need_kw`` or a
+    pipe that large: every row. At least two rows, so a line can be fitted.
     """
-    tt = _require_topotherm()
-    settings = TopothermBackend._build_settings(tt, config)
-    losses = tt.hydraulic.regression_heat_losses(settings, tt.hydraulic.regression_thermal_capacity(settings))
-    return {"a": float(losses["a"]), "b": float(losses["b"])}
+    carries = np.flatnonzero(power[first:] >= need_kw) if need_kw is not None else np.array([], dtype=int)
+    last = first + int(carries[0]) + 1 if len(carries) else len(power) - 1
+    return slice(first, min(max(last, first + 1), len(power) - 1) + 1)
+
+
+def pipe_regressions(pipe_info, supply_temperature: float, return_temperature: float,
+                     route_kw: float | None = None, house_kw: float | None = None) -> dict:
+    """topotherm's linear pipe model, fitted to F|Heat's pipe catalogue.
+
+    For every pipe of the catalogue: its largest power P [kW] from
+    ``max_volumeFlow`` and the temperatures, and its heat loss [kW/m] as F|Heat
+    computes it from the U-value. Returns lines y ≈ a·P + b (``a``, ``b``, ``r2``):
+
+    - ``route``: ``cost_main`` [€/m] over the route pipes (from ``MAIN_PIPE_START``,
+      as F|Heat sizes routes) up to the one that carries ``route_kw``, the power
+      of all buildings; also ``power_flow_max_kW``, the pipes topotherm may build.
+    - ``house``: ``cost_h-connect`` [€/m] over the pipes up to the one that
+      carries ``house_kw``, the largest building.
+    - ``losses``: heat loss [kW/m] over every route pipe
+      (:func:`~fheat_core.algorithms.network.heat_loss_line`).
+
+    Fitting only the pipes the area can need keeps the lines close to the
+    prices of the small pipes most of the net is built with.
+    """
+    from scipy import stats
+
+    if pipe_info is None or not {COST_MAIN, COST_HOUSE_CONNECTION} <= set(pipe_info.columns):
+        raise NetworkBackendError(
+            f"topotherm needs pipe costs: the pipe catalogue lacks {COST_MAIN} or {COST_HOUSE_CONNECTION}.",
+            code=NO_PIPE_COSTS,
+        )
+    power = pipe_info["max_volumeFlow"].to_numpy(float) / calculate_volumeflow(1.0, supply_temperature, return_temperature)
+
+    def line(rows, y):
+        fit = stats.linregress(power[rows], y[rows])
+        return {"a": float(fit.slope), "b": float(fit.intercept), "r2": float(fit.rvalue**2)}
+
+    route = _fit_rows(power, MAIN_PIPE_START, route_kw)
+    house = _fit_rows(power, 0, house_kw)
+    return {
+        "route": {**line(route, pd.to_numeric(pipe_info[COST_MAIN], errors="coerce").to_numpy(float)),
+                  "power_flow_max_kW": power[route], "power_flow_max_partload": 1},
+        "house": line(house, pd.to_numeric(pipe_info[COST_HOUSE_CONNECTION], errors="coerce").to_numpy(float)),
+        "losses": heat_loss_line(pipe_info, supply_temperature, return_temperature),
+    }

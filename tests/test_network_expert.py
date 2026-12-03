@@ -23,7 +23,7 @@ from shapely.geometry import LineString, Point, box
 from fheat_core import columns as cols
 from fheat_core.algorithms.network import calculate_glf
 from fheat_core.cancel import CalculationCancelled, cancellable
-from fheat_core.config import FHeatConfig, NetworkMode, TopothermConfig
+from fheat_core.config import EconomicsConfig, FHeatConfig, NetworkMode, TopothermConfig
 from fheat_core.network import DijkstraBackend, get_backend
 from fheat_core.network.base import (
     EMPTY_NETWORK,
@@ -185,10 +185,11 @@ def expert_state(buildings_gdf, streets_gdf, parcels_gdf, source_off_street):
 
 @pytest.fixture
 def expert_adapter(buildings_gdf, streets_gdf, parcels_gdf, source_off_street,
-                   pipe_info_df, temperature_series):
+                   priced_pipe_info_df, temperature_series):
+    # topotherm fits its pipe model to the catalogue's costs
     return StubAdapter(
         buildings_gdf, streets_gdf, parcels_gdf, source_off_street,
-        pipe_info=pipe_info_df, temperature=temperature_series, holidays={},
+        pipe_info=priced_pipe_info_df, temperature=temperature_series, holidays={},
     )
 
 
@@ -208,14 +209,15 @@ def solved_expert_net(tt, expert_state, expert_adapter):
 
 
 def test_an_untouched_expert_net_recalculates_to_topotherms_powers(solved_expert_net, expert_adapter):
-    from fheat_core.network.recalculate import heat_loss_rule, recalculate_net
+    from fheat_core.algorithms.network import heat_loss_line
+    from fheat_core.network.recalculate import recalculate_net
     from fheat_core.resources import resolve_pipe_info
     from fheat_core.steps.results import _recalculated_net
 
     net = solved_expert_net.net_gdf
     config = _forced_config()
     source = solved_expert_net.source_gdf.to_crs(net.crs).geometry.iloc[0]
-    losses = heat_loss_rule(config)
+    losses = heat_loss_line(resolve_pipe_info(expert_adapter), config.supply_temperature, config.return_temperature)
     assert losses is not None and losses["b"] > 0
     out, report = recalculate_net(
         net, source, resolve_pipe_info(expert_adapter),
@@ -311,7 +313,7 @@ def test_forced_mode_connects_all_buildings(solved_expert_net, buildings_gdf):
 
 
 def test_house_connections_meet_the_street_at_right_angles(
-    tt, buildings_gdf, streets_gdf, parcels_gdf, source_off_street, pipe_info_df,
+    tt, buildings_gdf, streets_gdf, parcels_gdf, source_off_street, priced_pipe_info_df,
     temperature_series,
 ):
     """Every building gets its own foot point on the street, as in Phase 0.
@@ -342,7 +344,7 @@ def test_house_connections_meet_the_street_at_right_angles(
     )
     adapter = StubAdapter(
         buildings, streets_gdf, parcels_gdf, source_off_street,
-        pipe_info=pipe_info_df, temperature=temperature_series, holidays={},
+        pipe_info=priced_pipe_info_df, temperature=temperature_series, holidays={},
     )
     state = PipelineState(
         phase=Phase.STATUS,
@@ -365,7 +367,7 @@ def test_house_connections_meet_the_street_at_right_angles(
 
 @pytest.mark.parametrize("mode", [NetworkMode.PHASE0, NetworkMode.EXPERT])
 def test_house_connection_under_another_building_is_marked(
-    request, parcels_gdf, pipe_info_df, temperature_series, mode
+    request, parcels_gdf, priced_pipe_info_df, temperature_series, mode
 ):
     """The rear house stays connected at right angles, 10 m under the front house, and the net says so."""
     if mode == NetworkMode.EXPERT:
@@ -387,7 +389,7 @@ def test_house_connection_under_another_building_is_marked(
     source = gpd.GeoDataFrame({"geometry": [Point(-60, -10)]}, crs=CRS)
     adapter = StubAdapter(
         buildings, streets, parcels_gdf, source,
-        pipe_info=pipe_info_df, temperature=temperature_series, holidays={},
+        pipe_info=priced_pipe_info_df, temperature=temperature_series, holidays={},
     )
     state = PipelineState(
         phase=Phase.STATUS, buildings_gdf=buildings, streets_gdf=streets,
@@ -407,13 +409,13 @@ def test_house_connection_under_another_building_is_marked(
 
 
 def test_source_on_street_raises_actionable_error(
-    tt, buildings_gdf, streets_gdf, parcels_gdf, source_gdf, pipe_info_df,
+    tt, buildings_gdf, streets_gdf, parcels_gdf, source_gdf, priced_pipe_info_df,
     temperature_series,
 ):
     """The conftest source_gdf sits exactly on the street start — blocker 3."""
     adapter = StubAdapter(
         buildings_gdf, streets_gdf, parcels_gdf, source_gdf,
-        pipe_info=pipe_info_df, temperature=temperature_series, holidays={},
+        pipe_info=priced_pipe_info_df, temperature=temperature_series, holidays={},
     )
     state = PipelineState(
         phase=Phase.STATUS,
@@ -433,12 +435,8 @@ def test_economic_mode_without_profitability_names_the_knobs(
     """Heat price far below production cost — nothing is worth building."""
     config = FHeatConfig(
         network_mode=NetworkMode.EXPERT.value,
-        topotherm=TopothermConfig(
-            optimization_mode="economic",
-            heat_price=1e-6,
-            source_price=10.0,
-            pipes_c_irr=0.5,
-        ),
+        topotherm=TopothermConfig(optimization_mode="economic"),
+        economics=EconomicsConfig(heat_price=1e-6, source_price=10.0, pipes_c_irr=0.5),
     )
     with pytest.raises(NetworkBackendError, match="empty network") as excinfo:
         network_step.run(expert_state, config, expert_adapter)
@@ -450,12 +448,8 @@ def test_economic_mode_with_profitability_connects_buildings(
 ):
     config = FHeatConfig(
         network_mode=NetworkMode.EXPERT.value,
-        topotherm=TopothermConfig(
-            optimization_mode="economic",
-            heat_price=10.0,
-            source_price=1e-3,
-            pipes_c_irr=0.01,
-        ),
+        topotherm=TopothermConfig(optimization_mode="economic"),
+        economics=EconomicsConfig(heat_price=10.0, source_price=1e-3, pipes_c_irr=0.01),
     )
     state = network_step.run(expert_state, config, expert_adapter)
     NetSchema.validate(state.net_gdf)
@@ -464,18 +458,18 @@ def test_economic_mode_with_profitability_connects_buildings(
 
 @pytest.mark.parametrize("solver", ["highs", "scip_persistent"])
 @pytest.mark.parametrize("mode", ["economic", "forced"])
-def test_pcst_start_solution_reaches_the_same_optimum(tt, expert_state, expert_adapter, mode, solver):
+def test_heuristic_start_solution_reaches_the_same_optimum(
+    tt, expert_state, expert_adapter, mode, solver
+):
     pytest.importorskip("pcst_fast")
     if solver == "scip_persistent":
         pytest.importorskip("pyscipopt")
     nets = []
-    for start in ("none", "pcst"):
+    for start in ("none", "heuristic"):
         config = FHeatConfig(
             network_mode=NetworkMode.EXPERT.value,
-            topotherm=TopothermConfig(
-                optimization_mode=mode, heat_price=10.0, source_price=1e-3, pipes_c_irr=0.01,
-                start_solution=start, solver=solver,
-            ),
+            topotherm=TopothermConfig(optimization_mode=mode, start_solution=start, solver=solver),
+            economics=EconomicsConfig(heat_price=10.0, source_price=1e-3, pipes_c_irr=0.01),
         )
         # run mutates the state (connect flags): each start begins from the same input
         state = network_step.run(copy.deepcopy(expert_state), config, expert_adapter)
@@ -483,10 +477,45 @@ def test_pcst_start_solution_reaches_the_same_optimum(tt, expert_state, expert_a
     assert nets[0] == nets[1]
     analysis = state.network_analysis
     # the solver accepted the start; a rejected one would leave the optimum unchanged
-    assert analysis["pcst_start_ok"] is True
-    # the optimum is at least as profitable as its PCST start
-    assert analysis["profit"] >= analysis["pcst_profit"] - 1e-6
-    assert {"seconds", "solver_seconds", "pcst_seconds", "pcst_fixed_seconds"} <= analysis.keys()
+    assert analysis["start_ok"] is True
+    # the optimum is at least as profitable as its start net
+    assert analysis["profit"] >= analysis["start_profit"] - 1e-6
+    assert {"seconds", "solver_seconds", "start_seconds", "start_fixed_seconds"} <= analysis.keys()
+
+
+@pytest.mark.parametrize("error", [NetworkBackendError("invalid tree", code=PCST_UNAVAILABLE), KeyError("x")])
+def test_a_failing_heuristic_leaves_topotherm_without_a_start(tt, expert_state, expert_adapter, monkeypatch, error):
+    def broken(*_args, **_kwargs):
+        raise error
+
+    monkeypatch.setattr(topotherm_backend, "heuristic_net", broken)
+    config = FHeatConfig(
+        network_mode=NetworkMode.EXPERT.value,
+        topotherm=TopothermConfig(optimization_mode="economic"),
+        economics=EconomicsConfig(heat_price=10.0, source_price=1e-3, pipes_c_irr=0.01),
+    )
+    state = network_step.run(expert_state, config, expert_adapter)
+    assert int(state.buildings_gdf[cols.CONNECT].sum()) >= 1
+    assert "start_ok" not in state.network_analysis
+
+
+def test_house_connections_and_routes_get_their_own_cost_line():
+    pyo = pytest.importorskip("pyomo.environ")
+    from fheat_core.network.topotherm_backend import _weigh_pipe_capex
+
+    m = pyo.ConcreteModel()
+    m.set_n_i = pyo.Set(initialize=[0, 1])
+    m.P = pyo.Var(["ij", "ji"], ["in"], [0, 1], [0], initialize=0.0)
+    m.lambda_ = pyo.Var(["ij", "ji"], [0, 1], initialize=0.0)
+    m.capex_pipes = pyo.Var()
+    m.capex_pipe_constr = pyo.Constraint(expr=m.capex_pipes == 0)
+    # nodes 0 (source) – 1 – 2 (building): edge 0 a route of 10 m, edge 1 the house connection of 2 m
+    mat = {"a_i": np.array([[1, 0], [-1, 1], [0, -1]]), "a_c": np.array([[0], [0], [1]]), "l_i": np.array([10.0, 2.0])}
+    lines = {"route": {"a": 1.0, "b": 100.0}, "house": {"a": 2.0, "b": 50.0}}
+    _weigh_pipe_capex(m, mat, lines, EconomicsConfig(pipes_c_irr=0.0, pipes_lifetime=1.0))  # annuity 1
+    for k in (0, 1):
+        m.lambda_["ij", k].value, m.P["ij", "in", k, 0].value = 1.0, 3.0
+    assert pyo.value(m.capex_pipe_constr.expr.args[1]) == pytest.approx((1 * 3 + 100) * 10 + (2 * 3 + 50) * 2)
 
 
 def test_big_m_is_the_buildings_power_plus_losses():
@@ -596,25 +625,6 @@ def test_require_topotherm_explains_the_python_version_blocker(monkeypatch):
 # ---------------------------------------------------------------------------
 # _as_2d_float — the object-dtype matrices topotherm hands back
 # ---------------------------------------------------------------------------
-
-
-def test_an_invalid_pcst_tree_is_reported(tt, monkeypatch):
-    pcst_fast = pytest.importorskip("pcst_fast")
-    from types import SimpleNamespace
-
-    from fheat_core.network.pcst_start import pcst_lambda
-
-    # the broken manylinux wheel under numpy 2: every vertex 0, one edge repeated
-    monkeypatch.setattr(pcst_fast, "pcst_fast", lambda edges, *_: (np.zeros(3, dtype=int), np.full(2, 1)))
-    mat = {
-        "a_i": np.array([[1], [-1]]), "l_i": np.array([[10.0]]),
-        "a_c": np.array([[0], [1]]), "a_p": np.array([[1], [0]]),
-        "q_c": np.array([[5.0]]), "flh_sinks": np.array([[2000.0]]),
-    }
-    economics = SimpleNamespace(pipes_c_irr=0.05, pipes_lifetime=40)
-    with pytest.raises(NetworkBackendError, match="from source") as exc:
-        pcst_lambda(mat, economics, {"b": 1.0}, forced=True)
-    assert exc.value.code == PCST_UNAVAILABLE
 
 
 def test_merge_close_nodes_removes_short_street_edges_only():
@@ -1065,14 +1075,45 @@ def test_settings_take_temperatures_from_fheat_config(tt):
         supply_temperature=95.0,
         return_temperature=55.0,
         network_mode=NetworkMode.EXPERT.value,
-        topotherm=TopothermConfig(ambient_temperature=-14.0, max_pressure_loss=180.0),
+        topotherm=TopothermConfig(),
     )
     settings = TopothermBackend._build_settings(tt, config)
 
     assert settings.temperatures.supply == 95.0
     assert settings.temperatures.return_ == 55.0
-    assert settings.temperatures.ambient == -14.0
-    assert settings.piping.max_pr_loss == 180.0
+
+
+def test_topotherm_pipe_model_is_fitted_to_the_fheat_catalogue():
+    from fheat_core.algorithms.network import MAIN_PIPE_START, calculate_velocity_loss, calculate_volumeflow
+    from fheat_core.network.topotherm_backend import pipe_regressions
+
+    catalogue = load_pipe_info()  # the real one: PEX 20 … KMR 300
+    power = catalogue["max_volumeFlow"].to_numpy() / calculate_volumeflow(1.0, 80.0, 50.0)
+    lines = pipe_regressions(catalogue, 80.0, 50.0, route_kw=1000.0, house_kw=50.0)
+    # routes: PEX 32 up to the first pipe carrying 1000 kW (PEX 100) and one more
+    route = slice(MAIN_PIPE_START, int(np.flatnonzero(power >= 1000.0)[0]) + 2)
+    assert lines["route"]["power_flow_max_kW"] == pytest.approx(power[route])
+    # house connections: PEX 20 up to the first carrying 50 kW (PEX 25) and one more
+    assert lines["house"]["r2"] > 0.98
+    house_cost = lines["house"]["a"] * power[:3] + lines["house"]["b"]
+    assert house_cost == pytest.approx(catalogue["cost_h-connect"].to_numpy()[:3], rel=0.05)
+    # the small route pipes keep close to their prices
+    route_cost = lines["route"]["a"] * power[route] + lines["route"]["b"]
+    assert route_cost[0] == pytest.approx(catalogue["cost_main"].iloc[MAIN_PIPE_START], rel=0.15)
+    # losses: F|Heat's per metre over every route pipe
+    pipes = catalogue.iloc[MAIN_PIPE_START:]
+    loss = [calculate_velocity_loss(0, 80.0, 50.0, 1.0, pipe)[2] / 8760 for _, pipe in pipes.iterrows()]
+    fitted = lines["losses"]["a"] * power[MAIN_PIPE_START:] + lines["losses"]["b"]
+    assert np.mean(fitted) == pytest.approx(np.mean(loss))
+
+
+def test_topotherm_needs_pipe_costs(pipe_info_df):
+    from fheat_core.network.base import NO_PIPE_COSTS
+    from fheat_core.network.topotherm_backend import pipe_regressions
+
+    with pytest.raises(NetworkBackendError) as exc:
+        pipe_regressions(pipe_info_df, 80.0, 50.0)
+    assert exc.value.code == NO_PIPE_COSTS
 
 
 def test_unavailable_solver_names_the_fix(tt, expert_state, expert_adapter):
