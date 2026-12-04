@@ -91,26 +91,18 @@ The `NETWORK` phase dispatches to an interchangeable backend, selected by `FHeat
 |---|---|---|
 | `"phase0"` *(default)* | [`dijkstra.py`](src/fheat_core/network/dijkstra.py) | union of the shortest paths from the source to every building along the street graph (one Dijkstra search from the source, so the net is a tree) |
 | `"steiner"` | [`steiner.py`](src/fheat_core/network/steiner.py) | a tree grown from the source (Prim–Dijkstra trade-off): the next building attaches where `steiner_path_weight` × route from the source + new branch is lowest, each edge weighted by length × civil works multiplier. `0` is a Steiner tree heuristic (Takahashi–Matsuyama, at most 2× the shortest total network): a building may hang off its neighbour. `1` gives every building its shortest route, as Phase 0. The default `None` builds the net for `0`, `0.1`, …, `1` and Phase 0's own net and keeps the one with the lowest pipe costs, so it never costs more than Phase 0. Pipe sizing as in Phase 0 |
-| `"expert"` | [`topotherm_backend.py`](src/fheat_core/network/topotherm_backend.py) | mixed-integer optimisation ([topotherm](https://github.com/jylambert/topotherm) single-time-step MILP) |
+| `"expert"` | [`fheat_solver.py`](src/fheat_core/network/fheat_solver.py) | fheat_solver: mixed-integer optimisation on the street graph with GLF iteration |
 
-**topotherm determines the topology only** — which street segments are built, and (in `optimization_mode="economic"`) which buildings are worth connecting. The simultaneity factor (GLF), volume flow, DN, velocity and heat losses are then computed by F|Heat with the *same* functions Phase 0 uses, from F|Heat's own pipe catalogue. That keeps the two modes directly comparable and every column meaning the same thing in both.
+**fheat_solver** follows the method of the [THERMOS](https://www.thermos-project.eu/) network model (written anew in Python; no THERMOS code is used):
 
-The expert mode is opt-in and has extra requirements:
+1. **Graph** — Phase 0's street graph. What the source cannot reach is dropped (heat does not pass through a building), dead ends without a building are pruned, and runs of street through nodes with two neighbours become one candidate edge.
+2. **Bounds per edge** — a street that is a bridge carries at most the power of the buildings behind it and only away from the source; an edge in a loop at most the power that enters its loop.
+3. **Costs per edge** — the pipe costs of the catalogue (`cost_main`) are a step function of the power; every edge gets its own straight line over the powers it can carry, times its length and civil works multiplier. Its heat losses cost the heat (`source_price`, all year) and the source capacity.
+4. **GLF iteration** — the cost line applies to the flow times the edge's GLF. The first solve takes the GLF of the most buildings the edge can have behind it; then the net is sized as every F|Heat net (GLF, DN, losses), its real annual profit evaluated, the built edges take the net's GLF and losses, and the model is solved again — until a net repeats, 10 solves or the time limit. The net with the highest real profit is kept.
 
-```bash
-pip install -e ".[topotherm]"
-pip install -e "git+https://github.com/jylambert/topotherm@v0.6.0#egg=topotherm" --src ../vendor
-```
+The objective is the annual profit: heat sold minus heat bought (for the buildings and the losses), minus the annuities of pipes and source capacity (`source_c_inv`, with the GLF of all connected buildings). `network_analysis` gets `iterations`, `solver_seconds` and `profit`. Buildings the source cannot reach stay unconnected (`connect = 0`, a warning is logged).
 
-**topotherm is not published on PyPI** — it lives only at [jylambert/topotherm](https://github.com/jylambert/topotherm). The `[topotherm]` extra therefore ships the solver and the pandas pin but *not* topotherm itself: a direct git URL in the published metadata would make this package unuploadable to PyPI.
-
-- **`-e` is required** — a regular install of topotherm 0.6.0 omits its `topotherm.models` subpackage and then fails at import with a confusing "circular import" error. Editable installs read from the checkout and work.
-- **`--src` matters too.** pip drops editable VCS checkouts into `./src` by default, which would land inside this project’s own `src/` tree. Point it somewhere else.
-- **Python 3.12 — exactly** — topotherm 0.6.0 uses PEP 701 f-string syntax, so it cannot even be imported on 3.10/3.11, and its own `requires-python = ">=3.10,<=3.13"` excludes 3.13.1 and newer (under PEP 440, `3.13.11 <= 3.13` is false) as well as 3.14. The core itself keeps its `>=3.10` floor.
-- **A MILP solver** — the extra pulls in `highspy` (HiGHS, `solver="highs"`) and `pyscipopt` (SCIP, `solver="scip_persistent"`), both open source; Gurobi or CPLEX work too but are not required.
-- **pandas < 3** — pinned in the extra, because topotherm 0.6.0 breaks on pandas 3.x. The pin deliberately sits in the extra so users who never touch the expert mode are not held back.
-
-`import fheat_core` and the `"phase0"` mode work unchanged without any of this installed — topotherm is imported lazily, inside the expert branch only.
+The expert mode is opt-in: `pip install -e ".[topotherm]"` installs Pyomo and the open-source solvers HiGHS (`solver="highs"`) and SCIP (`solver="scip_persistent"`, the default); Gurobi or CPLEX work too. The extra and `TopothermConfig` keep their names for existing installs and applications. `import fheat_core` and the other modes work without them — fheat_solver is imported lazily.
 
 ```python
 from fheat_core.config import FHeatConfig, NetworkMode, TopothermConfig
@@ -121,19 +113,19 @@ config = FHeatConfig(
     network_mode=NetworkMode.EXPERT.value,
     topotherm=TopothermConfig(
         optimization_mode="economic",  # "economic" (default) | "forced"
-        start_solution="none",         # "pcst": PCST tree as the solver's first solution (needs pcst_fast)
         solver="scip_persistent",      # default; "highs" | "gurobi"
-        heat_price=120e-3,             # €/kW revenue
-        source_price=80e-3,            # €/kW variable production cost
+        heat_price=120e-3,             # €/kWh revenue
+        source_price=80e-3,            # €/kWh heat bought
+        time_limit=600,                # s, for all solves together
     ),
 )
 ```
 
-In `"economic"` mode the optimiser may leave unprofitable buildings unconnected; their `connect` flag is set to `0` so the load profile and summary stay consistent. If *nothing* is profitable the backend raises with the parameters to adjust rather than returning an empty network. See [`examples/burgsteinfurt_topotherm.py`](examples/burgsteinfurt_topotherm.py).
+In `"economic"` mode the optimiser may leave unprofitable buildings unconnected; their `connect` flag is set to `0` so the load profile and summary stay consistent. If *nothing* is profitable the backend raises `NetworkBackendError` (code `empty_network`) rather than returning an empty network. See [`examples/burgsteinfurt_expert.py`](examples/burgsteinfurt_expert.py).
 
 ### Civil works / road surfaces
 
-The network step prices every edge with the standardised pipe costs of its DN — `cost_main` for routes, `cost_h-connect` for house connections, in € per metre of trench, from the pipe catalogue [`pipe_data.csv`](src/fheat_core/data/pipe_data.csv) — and scales the civil works part of them with what lies on top of the route. For an edge of length `l`, pipe costs `c`, civil works factor `f` and civil works share `s`:
+The network step prices every edge with the standardised pipe costs of its DN — `cost_main`, the same for routes and house connections, in € per metre of trench, from the pipe catalogue [`pipe_data.csv`](src/fheat_core/data/pipe_data.csv) — and scales the civil works part of them with what lies on top of the route. For an edge of length `l`, pipe costs `c`, civil works factor `f` and civil works share `s`:
 
 ```
 m          = (1 − s) + s · f      # cost multiplier of the edge
@@ -143,7 +135,7 @@ civil_cost = l · c · s · f        # of which civil works, €
 
 - `FHeatConfig.civil_cost_share` is `s`, the share of the pipe costs that is civil works (trench, backfill, surface restoration). Default `0.6`, allowed `0…1`; `0` means the road surface has no effect on the costs.
 - `f` is the area-weighted mean of the layer polygons under a 1.5 m buffer around the edge, multiplied over the layers ([`civil_cost.py`](src/fheat_core/algorithms/civil_cost.py)). A layer without data under an edge contributes 1.0.
-- `"phase0"` keeps its length-based topology; the costs are written onto the finished net. `"expert"` puts `m` into topotherm's pipe cost term, so the optimisation avoids expensive routes.
+- `"phase0"` keeps its length-based topology; the costs are written onto the finished net. `"expert"` puts `m` into fheat_solver's pipe costs, so the optimisation avoids expensive routes.
 - The net gets the columns `civil_cost_factor`, `road_surface` (the dominant surface along the edge), `pipe_cost` and `civil_cost`; the result summary `civil_cost_share`, `total_pipe_cost_eur`, `total_civil_cost_eur` and `mean_civil_cost_factor` (length-weighted). They are left out when the pipe catalogue has no cost columns (an adapter's own catalogue may omit them; a warning is logged).
 
 The layers come from the adapter (`DataAdapter.fetch_landuse`, `fetch_osm_surface`); without them every factor is 1.0. The NRW adapter loads two:
@@ -155,7 +147,7 @@ The layers come from the adapter (`DataAdapter.fetch_landuse`, `fetch_osm_surfac
 
 Both are loaded for the bounding box of the loaded buildings, streets and source. If a download fails (service down, Overpass busy), the adapter logs one warning, the layer is left out and its factor is 1.0 — the pipeline continues. `NRWDataAdapter(download_landuse=False, download_osm_surface=False)` switches them off, `landuse_path=` / `osm_surface_path=` use local files instead, `landuse_wfs=` / `osm_overpass_url=` other endpoints. A state resumed from `STATUS` without the layers gets them from the adapter in the network step.
 
-**Open points.** The factor tables ([`fheat_nrw/civil_cost.py`](src/fheat_nrw/civil_cost.py), [`fheat_nrw/osm_surface.py`](src/fheat_nrw/osm_surface.py)) and the pipe costs are the values of the previous F|Heat version; the source of the pipe costs is still to be documented, and both are to be calibrated with values from practice. topotherm's own cost regression (`a`, `b`) is not yet aligned with `pipe_data.csv`.
+**Open points.** The factor tables ([`fheat_nrw/civil_cost.py`](src/fheat_nrw/civil_cost.py), [`fheat_nrw/osm_surface.py`](src/fheat_nrw/osm_surface.py)) and the pipe costs are the values of the previous F|Heat version; the source of the pipe costs is still to be documented, and both are to be calibrated with values from practice.
 
 ### Expansion potential of the pipes
 
@@ -175,7 +167,7 @@ iterated from `ΔP = 0`: the reserve divided by today's GLF, then again with the
 [`resize_pipes(net, nominal_diameter, pipe_info, supply_temperature, return_temperature, civil_cost_share)`](src/fheat_core/network/resize.py) gives edges another DN by hand, e.g. a larger one to remove such a bottleneck. Possible are the DN the sizing would choose for every edge and the larger ones (`possible_diameters(net, pipe_info)`); a smaller one is refused. Buildings, power and volume flow stay; velocity, heat losses, `pipe_cost` and `civil_cost` follow the new DN with the formulas of the network step, the civil works factor of each edge stays.
 The edges are marked `nominal_diameter_manual`.
 
-[`recalculate_net(net, source, pipe_info, supply_temperature, return_temperature, civil_cost_share)`](src/fheat_core/network/recalculate.py) brings a net a planner edited (pipes moved, deleted or restored) back in line with its geometry: `length` from the geometry, buildings and power per edge from the paths source → house connection, then GLF, volume flow, DN, velocity, heat losses and pipe costs. Pipe ends at the same coordinates are one node; an end that meets no other joins the nearest end within 5 cm (a web map moves untouched ends by millimetres). A house connection keeps the power of its building; a DN chosen by hand stays while it carries the flow, else it is raised. Pipes without a connection to the source carry nothing and keep their DN; the report counts them. Every edge other than a house connection carries what flows behind it by the rule of the backend that built the net (`heat_loss_rule(config)`): the sum of the house connections behind it (Dijkstra), or that plus topotherm's heat losses of the pipes on the way, `(a · P_in + b) · length` with topotherm's own fit (no optimisation). The `RESULTS` step calls it first and stops with `PipelineInputError` (code `net_disconnected`) while pipes are disconnected; it uses the recalculated net only when the lengths do not match the geometry, so an untouched net (e.g. of topotherm) keeps its values. Civil works factor and `length_under_buildings` of moved pipes are left to the application, which has the layers (`civil_factors_for_lines`, `mark_length_under_buildings`).
+[`recalculate_net(net, source, pipe_info, supply_temperature, return_temperature, civil_cost_share)`](src/fheat_core/network/recalculate.py) brings a net a planner edited (pipes moved, deleted or restored) back in line with its geometry: `length` from the geometry, buildings and power per edge from the paths source → house connection, then GLF, volume flow, DN, velocity, heat losses and pipe costs. Pipe ends at the same coordinates are one node; an end that meets no other joins the nearest end within 5 cm (a web map moves untouched ends by millimetres). A house connection keeps the power of its building; a DN chosen by hand stays while it carries the flow, else it is raised. Pipes without a connection to the source carry nothing and keep their DN; the report counts them. Every edge other than a house connection carries the sum of the house connections behind it, for the nets of every mode. The `RESULTS` step calls it first and stops with `PipelineInputError` (code `net_disconnected`) while pipes are disconnected; it uses the recalculated net only when the lengths do not match the geometry, so an untouched net keeps its values. Civil works factor and `length_under_buildings` of moved pipes are left to the application, which has the layers (`civil_factors_for_lines`, `mark_length_under_buildings`).
 
 ### Potential data (Potenzialdaten)
 
@@ -265,7 +257,7 @@ pip install -e .              # core pipeline + flexible adapter (your own data)
 pip install -e ".[nrw]"       # + NRW auto-download adapter (owslib, lxml)
 pip install -e ".[full]"      # everything: NRW adapter + German holidays
 pip install -e ".[full,dev]"  # everything + pytest, for development
-pip install -e ".[topotherm]" # + expert network mode; topotherm itself needs a second, editable install — see above
+pip install -e ".[topotherm]" # + expert network mode (fheat_solver: Pyomo, HiGHS, SCIP)
 pip install -e ".[excel,plots]" # + Excel export and load profile charts of the results
 pip install -e ".[xwp]"       # + XWärmeplan export (xplan-tools; Python 3.13 and system GDAL, see below)
 pip install -e ".[dwd]"       # + DWD temperature year at the planning area (wetterdienst; Python >= 3.11)

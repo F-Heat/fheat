@@ -122,10 +122,7 @@ def test_grow_tree_trades_length_against_route():
 
 
 def test_auto_path_weight_keeps_the_cheapest_net(parcels_gdf, pipe_info_df, temperature_series):
-    priced = pipe_info_df.assign(**{
-        "cost_main": [300.0, 350.0, 400.0, 500.0, 600.0, 800.0, 1000.0],
-        "cost_h-connect": [200.0, 230.0, 260.0, 300.0, 350.0, 450.0, 550.0],
-    })
+    priced = pipe_info_df.assign(cost_main=[300.0, 350.0, 400.0, 500.0, 600.0, 800.0, 1000.0])
 
     def total(mode, weight):
         return _run(mode, parcels_gdf, priced, temperature_series, path_weight=weight)[cols.PIPE_COST].sum()

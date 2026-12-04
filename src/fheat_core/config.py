@@ -11,12 +11,12 @@ class NetworkMode(str, Enum):
 
     PHASE0 = "phase0"   # shortest path (Dijkstra) — historical default
     STEINER = "steiner"  # Steiner tree / shortest path trade-off (steiner_path_weight)
-    EXPERT = "expert"   # topotherm single-time-step MILP
+    EXPERT = "expert"   # fheat_solver: MILP with GLF iteration
 
 
 @dataclass
 class TopothermConfig:
-    """Parameters for the expert mode (topotherm STS).
+    """Parameters for the expert mode (fheat_solver, :mod:`fheat_core.network.fheat_solver`).
 
     Only relevant when ``FHeatConfig.network_mode == NetworkMode.EXPERT``.
     Supply/return temperature are NOT repeated here — they are taken from
@@ -25,25 +25,14 @@ class TopothermConfig:
 
     # --- what to optimise -------------------------------------------------
     optimization_mode: str = "economic"   # "economic" | "forced"
-    start_solution: str = "none"          # "none" | "pcst"
-    """"pcst": a prize-collecting Steiner tree (pcst_fast) is evaluated with
-    topotherm's model and handed to the solver as its first solution (upper
-    bound). Needs the pcst_fast package; the start is passed to HiGHS and SCIP only."""
 
     # --- solver -----------------------------------------------------------
     solver: str = "scip_persistent"       # Pyomo name, e.g. "scip_persistent" | "highs" | "gurobi"
     mip_gap: float = 1e-4
-    time_limit: int = 10_000
+    time_limit: int = 10_000              # s, for all solves of the GLF iteration together
     threads: Optional[int] = None
     """Threads the solver may use; None keeps the solver's own default.
     Set it when several calculations share one machine."""
-
-    # --- physical boundary conditions ------------------------------------
-    ambient_temperature: float = -12.0        # °C, design outdoor temperature
-    ground_thermal_conductivity: float = 2.4  # W/(m·K)
-    max_pressure_loss: float = 250.0          # Pa/m
-    pipe_depth: float = 2.0                   # m
-    pipe_roughness: float = 1e-5              # m
 
     # --- geometry preprocessing ------------------------------------------
     connection_buffer: Optional[float] = None
@@ -52,8 +41,8 @@ class TopothermConfig:
     always connected at right angles to the street."""
 
     # --- economics --------------------------------------------------------
-    heat_price: float = 120e-3      # €/kW  (revenue)
-    source_price: float = 80e-3     # €/kW  (variable production cost)
+    heat_price: float = 120e-3      # €/kWh (revenue)
+    source_price: float = 80e-3     # €/kWh (heat bought, also for the heat losses)
     source_c_inv: float = 0.0       # €/kW  (source investment)
     source_c_irr: float = 0.08      # interest rate, sources
     source_lifetime: float = 40.0   # years
@@ -61,24 +50,13 @@ class TopothermConfig:
     pipes_c_irr: float = 0.08       # interest rate, piping
     pipes_lifetime: float = 40.0    # years
 
-    # --- escape hatch -----------------------------------------------------
-    settings_yaml: Optional[str] = None
-    """Path to a native topotherm ``config.yaml``. Loaded first; the fields
-    above then override it. Use only for parameters not exposed here."""
-
     _ALLOWED_MODES: ClassVar[frozenset] = frozenset({"economic", "forced"})
-    _ALLOWED_STARTS: ClassVar[frozenset] = frozenset({"none", "pcst"})
 
     def __post_init__(self) -> None:
         if self.optimization_mode not in self._ALLOWED_MODES:
             raise ValueError(
                 f"optimization_mode '{self.optimization_mode}' is not allowed. "
                 f"Allowed values: {sorted(self._ALLOWED_MODES)}"
-            )
-        if self.start_solution not in self._ALLOWED_STARTS:
-            raise ValueError(
-                f"start_solution '{self.start_solution}' is not allowed. "
-                f"Allowed values: {sorted(self._ALLOWED_STARTS)}"
             )
         if self.mip_gap < 0:
             raise ValueError("mip_gap must be >= 0.")

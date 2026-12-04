@@ -509,12 +509,7 @@ def _expected_pipe_cost(net, share):
     from fheat_core.resources import load_pipe_info
 
     catalogue = load_pipe_info().set_index("DN")
-    house = net[cols.TYPE] == cols.EDGE_TYPE_HOUSE_CONNECTION
-    c = np.where(
-        house,
-        net[cols.NOMINAL_DIAMETER].map(catalogue["cost_h-connect"]),
-        net[cols.NOMINAL_DIAMETER].map(catalogue["cost_main"]),
-    )
+    c = net[cols.NOMINAL_DIAMETER].map(catalogue["cost_main"]).to_numpy()
     f = net[cols.CIVIL_COST_FACTOR].to_numpy()
     return float((net[cols.LENGTH] * c * cost_multiplier(f, share)).sum())
 
@@ -632,4 +627,4 @@ class TestCivilCosts:
         assert "total_pipe_cost_eur" not in state.result_summary
         assert "total_civil_cost_eur" not in state.result_summary
         assert cols.PIPE_COST not in state.pipe_summary_df.columns
-        assert any("no cost columns" in r.getMessage() for r in caplog.records)
+        assert any("no cost column" in r.getMessage() for r in caplog.records)

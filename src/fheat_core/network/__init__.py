@@ -11,17 +11,17 @@ __all__ = ["NetworkBackend", "NetworkBackendError", "DijkstraBackend", "SteinerB
 def get_backend(mode: str) -> NetworkBackend:
     """Return the backend for ``mode``.
 
-    topotherm is imported lazily so that Phase 0 keeps working without the
-    optional dependency installed.
+    fheat_solver is imported lazily so that Phase 0 keeps working without
+    Pyomo installed.
     """
     if mode == DijkstraBackend.name:
         return DijkstraBackend()
     if mode == SteinerBackend.name:
         return SteinerBackend()
     if mode == "expert":
-        from fheat_core.network.topotherm_backend import TopothermBackend
+        from fheat_core.network.fheat_solver import FheatSolverBackend
 
-        return TopothermBackend()
+        return FheatSolverBackend()
     raise ValueError(
         f"Unknown network_mode {mode!r}. Allowed: 'phase0', 'steiner', 'expert'."
     )

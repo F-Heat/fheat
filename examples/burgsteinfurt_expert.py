@@ -1,24 +1,12 @@
 """Beispiel: Wärmenetzanalyse Burgsteinfurt (NRW) im **Experten-Modus**.
 
 Identisch zu ``burgsteinfurt.py`` — nur die Netztopologie kommt nicht aus dem
-kürzesten Weg (Dijkstra), sondern aus der Single-Time-Step-Optimierung von
-topotherm. Abweichend ist ausschließlich die Config.
-
-Arbeitsteilung:
-    topotherm bestimmt NUR die Topologie — welche Trassenabschnitte gebaut
-    werden und (im Modus "economic") welche Gebäude sich rentieren.
-    Gleichzeitigkeitsfaktor (GLF), Volumenstrom, DN, Geschwindigkeit und
-    Wärmeverluste rechnet F|Heat anschließend mit denselben Funktionen wie in
-    Phase 0 — beide Modi bleiben dadurch direkt vergleichbar.
+kürzesten Weg (Dijkstra), sondern aus dem fheat_solver: einem gemischt-
+ganzzahligen Modell auf dem Straßengraphen, das den Gleichzeitigkeitsfaktor
+(GLF) in einer Iteration berücksichtigt. Abweichend ist ausschließlich die Config.
 
 Voraussetzungen (zusätzlich zu burgsteinfurt.py):
-    - Python 3.12 — genau diese Version: 3.10/3.11 scheitern am PEP-701-
-      f-String von topotherm 0.6.0, ab 3.13.1 greift dessen eigene Schranke
-      requires-python "<=3.13".
-    - pip install -e ".[nrw,topotherm]"
-    - pip install -e "git+https://github.com/jylambert/topotherm@v0.6.0#egg=topotherm" --src ../vendor
-      (topotherm liegt nicht auf PyPI; das --editable ist Pflicht, weil sein
-      Packaging das Subpackage topotherm.models auslaesst)
+    - pip install -e ".[nrw,topotherm]"  (Pyomo und die Solver HiGHS/SCIP)
     - im Modus "economic" können Randlagen abgeworfen werden; das ist das
       erwartete Verhalten, kein Fehler. Wer alle Gebäude anschließen will,
       nutzt optimization_mode="forced".
@@ -44,7 +32,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(message)s")
 # ---------------------------------------------------------------------------
 HERE = Path(__file__).parent
 AREA_PATH = HERE / "planungsgebiet.gpkg"
-OUTPUT_DIR = HERE / "output_burgsteinfurt_topotherm"
+OUTPUT_DIR = HERE / "output_burgsteinfurt_expert"
 
 # ---------------------------------------------------------------------------
 # Adapter + Config
@@ -68,7 +56,7 @@ config = FHeatConfig(
     # Lastprofil-Grafiken als PNG (benötigt pip install -e ".[plots]")
     plot_format="png" if importlib.util.find_spec("matplotlib") else None,
 
-    # --- Experten-Modus: Netztopologie via topotherm STS ---------------
+    # --- Experten-Modus: Netztopologie via fheat_solver ----------------
     network_mode=NetworkMode.EXPERT.value,
     topotherm=TopothermConfig(
         optimization_mode="economic",  # "economic" (Default) | "forced"
@@ -76,7 +64,6 @@ config = FHeatConfig(
         heat_price=150e-3,             # €/kWh Erlös
         source_price=50e-3,            # €/kWh variable Erzeugungskosten
         pipes_lifetime=40.0,           # Jahre
-        ambient_temperature=-12.0,     # °C Auslegungsaußentemperatur
     ),
 )
 
@@ -129,11 +116,11 @@ logging.info("=== Schritt 4: Wärmedichte-Blöcke (Status) ===")
 orch.run_step(Phase.ADJUSTED)
 
 # ---------------------------------------------------------------------------
-# Schritt 5: Netzberechnung — hier läuft die topotherm-Optimierung
+# Schritt 5: Netzberechnung — hier läuft die Optimierung des fheat_solver
 #   Hinweis: Ein MILP skaliert anders als Dijkstra. Läuft der Solver zu lange,
 #   ist TopothermConfig.time_limit (Default 10 000 s) die Stellschraube.
 # ---------------------------------------------------------------------------
-logging.info("=== Schritt 5: Netzberechnung (topotherm) ===")
+logging.info("=== Schritt 5: Netzberechnung (fheat_solver) ===")
 orch.run_step(Phase.STATUS)
 
 n_connected = int(orch.state.buildings_gdf[cols.CONNECT].sum())
