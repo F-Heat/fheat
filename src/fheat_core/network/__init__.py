@@ -11,8 +11,8 @@ __all__ = ["NetworkBackend", "NetworkBackendError", "DijkstraBackend", "SteinerB
 def get_backend(mode: str) -> NetworkBackend:
     """Return the backend for ``mode``.
 
-    fheat_solver is imported lazily so that Phase 0 keeps working without
-    Pyomo installed.
+    fheat_solver and PCST are imported lazily so that Phase 0 keeps working
+    without Pyomo or pcst_fast installed.
     """
     if mode == DijkstraBackend.name:
         return DijkstraBackend()
@@ -22,6 +22,10 @@ def get_backend(mode: str) -> NetworkBackend:
         from fheat_core.network.fheat_solver import FheatSolverBackend
 
         return FheatSolverBackend()
+    if mode == "pcst":
+        from fheat_core.network.pcst import PcstBackend
+
+        return PcstBackend()
     raise ValueError(
-        f"Unknown network_mode {mode!r}. Allowed: 'phase0', 'steiner', 'expert'."
+        f"Unknown network_mode {mode!r}. Allowed: 'phase0', 'steiner', 'expert', 'pcst'."
     )

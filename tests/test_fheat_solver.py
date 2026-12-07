@@ -73,7 +73,8 @@ def test_bridges_run_away_from_the_source_and_loops_both_ways():
     assert all(up == 12.0 and n == 2 for _, _, up, _, n in loop.arcs)
 
 
-def _state(mode, parcels_gdf, temperature_series, heat_price=0.12, power=(12.0, 12.0, 12.0)):
+def _state(mode, parcels_gdf, temperature_series, heat_price=0.12, power=(12.0, 12.0, 12.0),
+           network_mode=NetworkMode.EXPERT.value):
     # As the Steiner test: A at the end of the straight street, B at the end of
     # the diagonal one, a 20 m link joins both ends; C cannot be reached. A dead
     # end runs from (50, 0) to (50, -40).
@@ -109,7 +110,7 @@ def _state(mode, parcels_gdf, temperature_series, heat_price=0.12, power=(12.0, 
         parcels_gdf=parcels_gdf, source_gdf=source,
     )
     config = FHeatConfig(
-        network_mode=NetworkMode.EXPERT.value,
+        network_mode=network_mode,
         topotherm=TopothermConfig(optimization_mode=mode, solver="highs", heat_price=heat_price, time_limit=60),
     )
     return network_step.run(state, config, adapter)
@@ -150,3 +151,29 @@ def test_economic_leaves_an_unprofitable_building_unconnected(parcels_gdf, tempe
 def test_a_cancel_stops_the_optimisation(parcels_gdf, temperature_series):
     with cancellable(lambda: True), pytest.raises(CalculationCancelled):
         _state("forced", parcels_gdf, temperature_series)
+
+
+# -- PCST (network_mode "pcst"): the same graph and evaluation, no solver
+
+
+def test_pcst_connects_the_profitable_buildings(parcels_gdf, temperature_series):
+    pytest.importorskip("pcst_fast")
+    state = _state("economic", parcels_gdf, temperature_series, heat_price=0.25, power=(400.0, 400.0, 12.0),
+                   network_mode=NetworkMode.PCST.value)
+    NetSchema.validate(state.net_gdf)
+    assert list(state.buildings_gdf[cols.CONNECT]) == [1, 1, 0]  # C cannot be reached
+    assert "profit" in state.network_analysis
+
+
+def test_pcst_leaves_an_unprofitable_building_unconnected(parcels_gdf, temperature_series):
+    pytest.importorskip("pcst_fast")
+    state = _state("economic", parcels_gdf, temperature_series, heat_price=0.25, power=(400.0, 0.5, 12.0),
+                   network_mode=NetworkMode.PCST.value)
+    assert list(state.buildings_gdf[cols.CONNECT]) == [1, 0, 0]
+
+
+def test_pcst_without_profit_builds_no_net(parcels_gdf, temperature_series):
+    pytest.importorskip("pcst_fast")
+    with pytest.raises(NetworkBackendError) as err:
+        _state("economic", parcels_gdf, temperature_series, heat_price=0.0, network_mode=NetworkMode.PCST.value)
+    assert err.value.code == EMPTY_NETWORK

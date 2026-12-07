@@ -12,13 +12,15 @@ class NetworkMode(str, Enum):
     PHASE0 = "phase0"   # shortest path (Dijkstra) — historical default
     STEINER = "steiner"  # Steiner tree / shortest path trade-off (steiner_path_weight)
     EXPERT = "expert"   # fheat_solver: MILP with GLF iteration
+    PCST = "pcst"       # prize-collecting Steiner tree (pcst_fast), economic only
 
 
 @dataclass
 class TopothermConfig:
     """Parameters for the expert mode (fheat_solver, :mod:`fheat_core.network.fheat_solver`).
 
-    Only relevant when ``FHeatConfig.network_mode == NetworkMode.EXPERT``.
+    Only relevant when ``FHeatConfig.network_mode`` is ``NetworkMode.EXPERT``;
+    ``NetworkMode.PCST`` uses the economics and ``heat_loss_share``.
     Supply/return temperature are NOT repeated here — they are taken from
     :class:`FHeatConfig` so there is exactly one source of truth.
     """
@@ -49,6 +51,7 @@ class TopothermConfig:
     source_max_power: float = 1e6   # kW
     pipes_c_irr: float = 0.08       # interest rate, piping
     pipes_lifetime: float = 40.0    # years
+    heat_loss_share: float = 0.15   # PCST only: estimated heat losses, share of the heat delivered
 
     _ALLOWED_MODES: ClassVar[frozenset] = frozenset({"economic", "forced"})
 
@@ -58,6 +61,8 @@ class TopothermConfig:
                 f"optimization_mode '{self.optimization_mode}' is not allowed. "
                 f"Allowed values: {sorted(self._ALLOWED_MODES)}"
             )
+        if not 0.0 <= self.heat_loss_share < 1.0:
+            raise ValueError("heat_loss_share must be >= 0 and < 1.")
         if self.mip_gap < 0:
             raise ValueError("mip_gap must be >= 0.")
         if self.time_limit <= 0:

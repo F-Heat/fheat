@@ -46,6 +46,9 @@ topotherm = [                                # expert mode: fheat_solver (the ex
     "highspy>=1.7",                          # open-source MILP solver HiGHS (solver="highs")
     "pyscipopt>=6.1",                        # open-source MILP solver SCIP (solver="scip_persistent")
 ]
+pcst = [                                     # network_mode "pcst": prize-collecting Steiner tree, no MILP solver
+    "pcst_fast>=1.0.10",                     # install with --no-binary pcst_fast (C++ compiler): its Linux wheels fail under numpy 2
+]
 # XWaermeplan export (fheat_core.export.xwp). xplan-tools needs Python 3.13
 # and the GDAL Python binding, which PyPI has no wheel for: install system
 # GDAL first (see README). Pinned to a minor version because XWaermeplan is

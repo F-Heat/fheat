@@ -120,13 +120,17 @@ class FheatSolverBackend(DijkstraBackend):
 
         problem = _Problem(chains, start, demand, buildings, pipe_info, config, mult)
         self.analysis = {}
-        net, connected, self.time_limit_solution = problem.iterate(G, tcfg, self.analysis)
+        net, connected, self.time_limit_solution = self._optimise(problem, G, tcfg)
         out = buildings.copy()
         dropped = int((out[cols.CONNECT].to_numpy(int) == 1).sum() - connected.sum())
         out[cols.CONNECT] = connected.astype(int)
         if dropped > 0:
             logger.info("fheat_solver left %d building(s) unconnected.", dropped)
         return net, out
+
+    def _optimise(self, problem, G, tcfg):
+        """``(net, connected per building, time_limit_solution)``: the GLF iteration."""
+        return problem.iterate(G, tcfg, self.analysis)
 
 
 # -- graph -----------------------------------------------------------------

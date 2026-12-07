@@ -92,6 +92,7 @@ The `NETWORK` phase dispatches to an interchangeable backend, selected by `FHeat
 | `"phase0"` *(default)* | [`dijkstra.py`](src/fheat_core/network/dijkstra.py) | union of the shortest paths from the source to every building along the street graph (one Dijkstra search from the source, so the net is a tree) |
 | `"steiner"` | [`steiner.py`](src/fheat_core/network/steiner.py) | a tree grown from the source (Prim–Dijkstra trade-off): the next building attaches where `steiner_path_weight` × route from the source + new branch is lowest, each edge weighted by length × civil works multiplier. `0` is a Steiner tree heuristic (Takahashi–Matsuyama, at most 2× the shortest total network): a building may hang off its neighbour. `1` gives every building its shortest route, as Phase 0. The default `None` builds the net for `0`, `0.1`, …, `1` and Phase 0's own net and keeps the one with the lowest pipe costs, so it never costs more than Phase 0. Pipe sizing as in Phase 0 |
 | `"expert"` | [`fheat_solver.py`](src/fheat_core/network/fheat_solver.py) | fheat_solver: mixed-integer optimisation on the street graph with GLF iteration |
+| `"pcst"` | [`pcst.py`](src/fheat_core/network/pcst.py) | prize-collecting Steiner tree (pcst_fast) on fheat_solver's graph: connects only buildings that pay for their way, no solver |
 
 **fheat_solver** follows the method of the [THERMOS](https://www.thermos-project.eu/) network model (written anew in Python; no THERMOS code is used):
 
@@ -122,6 +123,13 @@ config = FHeatConfig(
 ```
 
 In `"economic"` mode the optimiser may leave unprofitable buildings unconnected; their `connect` flag is set to `0` so the load profile and summary stay consistent. If *nothing* is profitable the backend raises `NetworkBackendError` (code `empty_network`) rather than returning an empty network. See [`examples/burgsteinfurt_expert.py`](examples/burgsteinfurt_expert.py).
+
+**PCST** (`network_mode="pcst"`, `pip install -e ".[pcst]"`) is a fast heuristic for the economic choice: pcst_fast picks a tree on fheat_solver's simplified graph that collects the buildings' prizes for the pipes' costs. It reads the economics of `TopothermConfig` (the solver fields and `optimization_mode` are not used):
+
+- **Prize of a building** [€/a]: `heat_price` · heat − `source_price` · heat · (1 + `heat_loss_share`) − source investment annuity · power · GLF of all buildings. `heat_loss_share` (default 0.15) is the estimated heat losses as a share of the heat delivered.
+- **Cost of an edge** [€/a]: one cost line over the pipe catalogue for the planning area, fitted from the smallest building's power to the power of all buildings × their GLF; only its intercept (power → 0) is used, times length, civil works multiplier and pipe annuity.
+
+The tree is then sized as every F|Heat net; `network_analysis` gets `solver_seconds` and the real `profit` (fheat_solver's rule). On Linux install pcst_fast with `--no-binary pcst_fast` (C++ compiler): its wheels return wrong trees under numpy 2.
 
 ### Civil works / road surfaces
 
@@ -258,6 +266,7 @@ pip install -e ".[nrw]"       # + NRW auto-download adapter (owslib, lxml)
 pip install -e ".[full]"      # everything: NRW adapter + German holidays
 pip install -e ".[full,dev]"  # everything + pytest, for development
 pip install -e ".[topotherm]" # + expert network mode (fheat_solver: Pyomo, HiGHS, SCIP)
+pip install -e ".[pcst]"      # + PCST network mode (pcst_fast)
 pip install -e ".[excel,plots]" # + Excel export and load profile charts of the results
 pip install -e ".[xwp]"       # + XWärmeplan export (xplan-tools; Python 3.13 and system GDAL, see below)
 pip install -e ".[dwd]"       # + DWD temperature year at the planning area (wetterdienst; Python >= 3.11)
