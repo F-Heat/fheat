@@ -89,7 +89,7 @@ class FheatSolverBackend(DijkstraBackend):
     name = "expert"
 
     def build(self, buildings, streets, source, config, adapter, civil_layers=None):
-        tcfg = config.topotherm
+        ocfg = config.optimization
         if streets.empty:
             raise NetworkBackendError("No routable streets left for the expert mode.", code=NO_ROUTABLE_STREETS)
         pipe_info = resolve_pipe_info(adapter)
@@ -120,7 +120,7 @@ class FheatSolverBackend(DijkstraBackend):
 
         problem = _Problem(chains, start, demand, buildings, pipe_info, config, mult)
         self.analysis = {}
-        net, connected, self.time_limit_solution = self._optimise(problem, G, tcfg)
+        net, connected, self.time_limit_solution = self._optimise(problem, G, ocfg)
         out = buildings.copy()
         dropped = int((out[cols.CONNECT].to_numpy(int) == 1).sum() - connected.sum())
         out[cols.CONNECT] = connected.astype(int)
@@ -128,9 +128,9 @@ class FheatSolverBackend(DijkstraBackend):
             logger.info("fheat_solver left %d building(s) unconnected.", dropped)
         return net, out
 
-    def _optimise(self, problem, G, tcfg):
+    def _optimise(self, problem, G, ocfg):
         """``(net, connected per building, time_limit_solution)``: the GLF iteration."""
-        return problem.iterate(G, tcfg, self.analysis)
+        return problem.iterate(G, ocfg, self.analysis)
 
 
 # -- graph -----------------------------------------------------------------
@@ -287,13 +287,13 @@ class _Problem:
     """The model's data and the GLF iteration."""
 
     def __init__(self, chains, start, demand, buildings, pipe_info, config, mult):
-        tcfg = config.topotherm
+        ocfg = config.optimization
         self.chains, self.start, self.demand = chains, start, demand
         self.buildings, self.pipe_info, self.config, self.mult = buildings, pipe_info, config, mult
-        self.ann_pipe = _annuity(tcfg.pipes_c_irr, tcfg.pipes_lifetime)
-        self.ann_source = _annuity(tcfg.source_c_irr, tcfg.source_lifetime) * tcfg.source_c_inv  # €/(kW·a)
-        self.loss_price = tcfg.source_price * HOURS + self.ann_source  # €/(kW·a) of heat losses
-        self.margin = tcfg.heat_price - tcfg.source_price  # €/kWh sold
+        self.ann_pipe = _annuity(ocfg.pipes_c_irr, ocfg.pipes_lifetime)
+        self.ann_source = _annuity(ocfg.source_c_irr, ocfg.source_lifetime) * ocfg.source_c_inv  # €/(kW·a)
+        self.loss_price = ocfg.source_price * HOURS + self.ann_source  # €/(kW·a) of heat losses
+        self.margin = ocfg.heat_price - ocfg.source_price  # €/kWh sold
         self.ht, self.lt = config.supply_temperature, config.return_temperature
         self.k_loss = 2 * ((self.ht + self.lt) / 2 - 10) / 1000  # kW per W/(m·K) and m, as calculate_velocity_loss
         self.sold = {}  # €/a of the buildings at a node
@@ -333,9 +333,9 @@ class _Problem:
         """Heat losses [kW] of the chain in the pipe for ``kw``."""
         return self.k_loss * float(self.pipe_info["U-Value"].iloc[self._row(ch.kind, kw)]) * ch.length
 
-    def iterate(self, G, tcfg, analysis):
+    def iterate(self, G, ocfg, analysis):
         """``(net, connected per building, time_limit_solution)`` of the best net of the GLF iteration."""
-        deadline = time.perf_counter() + tcfg.time_limit
+        deadline = time.perf_counter() + ocfg.time_limit
         seen, best = set(), None
         analysis.update(iterations=0, solver_seconds=0.0)
         for _ in range(MAX_ITERATIONS):
@@ -343,7 +343,7 @@ class _Problem:
             if best is not None and remaining < 1:
                 break
             try:
-                built, terminals, limit, seconds = self.solve(tcfg, max(1.0, remaining))
+                built, terminals, limit, seconds = self.solve(ocfg, max(1.0, remaining))
             except NetworkBackendError:
                 if best is None:
                     raise
@@ -369,22 +369,22 @@ class _Problem:
         analysis["profit"] = profit
         return net, connected, limit
 
-    def solve(self, tcfg, time_limit):
+    def solve(self, ocfg, time_limit):
         """``(built chains, connected building nodes, time_limit_solution or None, seconds)`` of one solve."""
         try:
             import pyomo.environ as pyo
         except ImportError as exc:
-            raise NetworkBackendError("The expert mode needs Pyomo: pip install fheat[topotherm].",
+            raise NetworkBackendError("The expert mode needs Pyomo: pip install fheat[solver].",
                                       code=SOLVER_UNAVAILABLE) from exc
-        model, arcs, terminals = self._model(pyo, tcfg.optimization_mode == "forced")
-        opt = pyo.SolverFactory(tcfg.solver)
+        model, arcs, terminals = self._model(pyo, ocfg.optimization_mode == "forced")
+        opt = pyo.SolverFactory(ocfg.solver)
         if not opt.available(False):
             raise NetworkBackendError(
-                f"Solver '{tcfg.solver}' is not available. Install a MILP solver, "
+                f"Solver '{ocfg.solver}' is not available. Install a MILP solver, "
                 "e.g. `pip install highspy` for the open-source HiGHS solver.",
                 code=SOLVER_UNAVAILABLE,
             )
-        _set_solver_limits(opt, time_limit, tcfg.mip_gap, tcfg.threads)
+        _set_solver_limits(opt, time_limit, ocfg.mip_gap, ocfg.threads)
         raise_if_cancelled()
         started = time.perf_counter()
         stopped = _interrupt_on_cancel(opt, model)
@@ -453,7 +453,7 @@ class _Problem:
                 m.cons.add(sum(m.x[a] for a in into.get(n, [])) == m.y[index[n]])
             else:
                 m.cons.add(balance == 0)
-        m.cons.add(sum(m.f[a] for a in out.get(self.start, [])) <= float(self.config.topotherm.source_max_power))
+        m.cons.add(sum(m.f[a] for a in out.get(self.start, [])) <= float(self.config.optimization.source_max_power))
         m.obj = pyo.Objective(
             expr=sum(revenue[i] * m.y[i] for i in T) - sum(fixed[a] * m.x[a] + var[a] * m.f[a] for a in A),
             sense=pyo.maximize,
@@ -476,7 +476,7 @@ class _Problem:
         n_connected = int(connected.sum())
         profit = (
             sum(self.sold[n] for n in terminals)
-            - self.config.topotherm.source_price * loss_kwh
+            - self.config.optimization.source_price * loss_kwh
             - self.ann_source * (calculate_glf(max(n_connected, 1)) * power + loss_kwh / HOURS)
             - self.ann_pipe * pipe_cost(net, self.pipe_info, self.mult)
         )

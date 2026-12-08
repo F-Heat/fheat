@@ -9,7 +9,7 @@ from shapely.geometry import LineString, Point, box
 from fheat_core import columns as cols
 from fheat_core.algorithms.network import calculate_glf
 from fheat_core.cancel import CalculationCancelled, cancellable
-from fheat_core.config import FHeatConfig, NetworkMode, TopothermConfig
+from fheat_core.config import FHeatConfig, NetworkMode, OptimizationConfig
 from fheat_core.network import get_backend
 from fheat_core.network.base import EMPTY_NETWORK, NetworkBackendError
 from fheat_core.network.fheat_solver import FheatSolverBackend, _chains, _pruned, _set_bounds
@@ -111,7 +111,7 @@ def _state(mode, parcels_gdf, temperature_series, heat_price=0.12, power=(12.0, 
     )
     config = FHeatConfig(
         network_mode=network_mode,
-        topotherm=TopothermConfig(optimization_mode=mode, solver="highs", heat_price=heat_price, time_limit=60),
+        optimization=OptimizationConfig(optimization_mode=mode, solver="highs", heat_price=heat_price, time_limit=60),
     )
     return network_step.run(state, config, adapter)
 
@@ -176,4 +176,85 @@ def test_pcst_without_profit_builds_no_net(parcels_gdf, temperature_series):
     pytest.importorskip("pcst_fast")
     with pytest.raises(NetworkBackendError) as err:
         _state("economic", parcels_gdf, temperature_series, heat_price=0.0, network_mode=NetworkMode.PCST.value)
+    assert err.value.code == EMPTY_NETWORK
+
+
+def test_pcst_searches_the_loss_share_and_sizes_every_tree_once(parcels_gdf, temperature_series):
+    pytest.importorskip("pcst_fast")
+    from fheat_core.network import fheat_solver, pcst
+
+    shares, evaluated = [], []
+    tree, evaluate = pcst._tree, fheat_solver._Problem.evaluate
+
+    def spy_tree(problem, share, heat, per_m):
+        shares.append(share)
+        return tree(problem, share, heat, per_m)
+
+    def spy_evaluate(self, G, built, terminals):
+        evaluated.append(frozenset(built))
+        return evaluate(self, G, built, terminals)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(pcst, "_tree", spy_tree)
+        mp.setattr(fheat_solver._Problem, "evaluate", spy_evaluate)
+        # B is left out: the measured share relates the losses to A's heat only, not to all buildings
+        state = _state("economic", parcels_gdf, temperature_series, heat_price=0.25, power=(400.0, 0.5, 12.0),
+                       network_mode=NetworkMode.PCST.value)
+    assert len(shares) == 3 * 14  # each of the three prices: 6 coarse, 8 fine
+    for first in (0, 14, 28):
+        assert shares[first:first + 6] == list(pcst.COARSE)
+        best = shares[first + 6] + 0.04  # the fine steps run from best − 0.04 to best + 0.04 without best itself
+        assert shares[first + 6:first + 14] == pytest.approx([round(best + k * 0.01, 2) for k in (-4, -3, -2, -1, 1, 2, 3, 4)])
+    assert len(evaluated) == len(set(evaluated))  # a tree several shares or prices give is sized once
+    assert state.network_analysis["iterations"] == 42
+    assert state.network_analysis["price"] in (1, 2, 3)
+    delivered = 400.0 * 1600.0
+    assert state.network_analysis["heat_loss_share"] == pytest.approx(state.net_gdf[cols.HEAT_LOSS].sum() / delivered)
+
+
+def test_pcst_tries_the_three_pipe_prices(parcels_gdf, temperature_series):
+    pcst_fast = pytest.importorskip("pcst_fast")
+    from fheat_core.network import fheat_solver
+
+    calls, real = [], pcst_fast.pcst_fast
+    problems, init = [], fheat_solver._Problem.__init__
+
+    def keep(self, *args, **kwargs):
+        init(self, *args, **kwargs)
+        problems.append(self)
+
+    def spy(edges, prizes, costs, *rest):
+        calls.append(costs)
+        return real(edges, prizes, costs, *rest)
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(fheat_solver._Problem, "__init__", keep)
+        mp.setattr(pcst_fast, "pcst_fast", spy)
+        _state("economic", parcels_gdf, temperature_series, heat_price=0.25, power=(400.0, 0.5, 12.0),
+               network_mode=NetworkMode.PCST.value)
+    problem = problems[0]
+    smallest = problem._unit_cost(cols.EDGE_TYPE_STREET, 0.5)  # the smallest building
+    b, _ = problem._cost_line(cols.EDGE_TYPE_STREET, 0.5, 400.5 * fheat_solver.calculate_glf(2))  # C is unreachable
+    house = [ch.kind == cols.EDGE_TYPE_HOUSE_CONNECTION for ch in problem.chains]
+    assert any(house) and not all(house) and b != smallest
+    for first, per_m in ((0, [smallest] * len(house)), (14, [b] * len(house)),
+                         (28, [smallest if h else b for h in house])):
+        expected = [problem.ann_pipe * ch.cost_length * m for ch, m in zip(problem.chains, per_m)]
+        assert list(calls[first]) == pytest.approx(expected)
+
+
+def test_pcst_fails_when_the_sized_net_loses_money(parcels_gdf, temperature_series):
+    pytest.importorskip("pcst_fast")
+    from fheat_core.network import fheat_solver
+
+    evaluate = fheat_solver._Problem.evaluate
+
+    def losing(self, G, built, terminals):
+        net, connected, _ = evaluate(self, G, built, terminals)
+        return net, connected, -1.0
+
+    with pytest.MonkeyPatch.context() as mp, pytest.raises(NetworkBackendError) as err:
+        mp.setattr(fheat_solver._Problem, "evaluate", losing)
+        _state("economic", parcels_gdf, temperature_series, heat_price=0.25, power=(400.0, 400.0, 12.0),
+               network_mode=NetworkMode.PCST.value)
     assert err.value.code == EMPTY_NETWORK

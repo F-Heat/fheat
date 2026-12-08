@@ -6,7 +6,7 @@ ganzzahligen Modell auf dem Straßengraphen, das den Gleichzeitigkeitsfaktor
 (GLF) in einer Iteration berücksichtigt. Abweichend ist ausschließlich die Config.
 
 Voraussetzungen (zusätzlich zu burgsteinfurt.py):
-    - pip install -e ".[nrw,topotherm]"  (Pyomo und die Solver HiGHS/SCIP)
+    - pip install -e ".[nrw,solver]"  (Pyomo und die Solver HiGHS/SCIP)
     - im Modus "economic" können Randlagen abgeworfen werden; das ist das
       erwartete Verhalten, kein Fehler. Wer alle Gebäude anschließen will,
       nutzt optimization_mode="forced".
@@ -20,7 +20,7 @@ from pathlib import Path
 import geopandas as gpd
 
 from fheat_core import columns as cols
-from fheat_core.config import FHeatConfig, NetworkMode, TopothermConfig
+from fheat_core.config import FHeatConfig, NetworkMode, OptimizationConfig
 from fheat_core.orchestrator import FHeatOrchestrator
 from fheat_core.state import Phase
 from fheat_nrw.adapter.data_adapter import NRWDataAdapter
@@ -58,7 +58,7 @@ config = FHeatConfig(
 
     # --- Experten-Modus: Netztopologie via fheat_solver ----------------
     network_mode=NetworkMode.EXPERT.value,
-    topotherm=TopothermConfig(
+    optimization=OptimizationConfig(
         optimization_mode="economic",  # "economic" (Default) | "forced"
         solver="highs",                # pip install highspy
         heat_price=150e-3,             # €/kWh Erlös
@@ -118,7 +118,7 @@ orch.run_step(Phase.ADJUSTED)
 # ---------------------------------------------------------------------------
 # Schritt 5: Netzberechnung — hier läuft die Optimierung des fheat_solver
 #   Hinweis: Ein MILP skaliert anders als Dijkstra. Läuft der Solver zu lange,
-#   ist TopothermConfig.time_limit (Default 10 000 s) die Stellschraube.
+#   ist OptimizationConfig.time_limit (Default 10 000 s) die Stellschraube.
 # ---------------------------------------------------------------------------
 logging.info("=== Schritt 5: Netzberechnung (fheat_solver) ===")
 orch.run_step(Phase.STATUS)

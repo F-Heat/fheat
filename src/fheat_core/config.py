@@ -16,11 +16,11 @@ class NetworkMode(str, Enum):
 
 
 @dataclass
-class TopothermConfig:
-    """Parameters for the expert mode (fheat_solver, :mod:`fheat_core.network.fheat_solver`).
+class OptimizationConfig:
+    """Parameters of the optimising network modes.
 
-    Only relevant when ``FHeatConfig.network_mode`` is ``NetworkMode.EXPERT``;
-    ``NetworkMode.PCST`` uses the economics and ``heat_loss_share``.
+    ``NetworkMode.EXPERT`` (fheat_solver, :mod:`fheat_core.network.fheat_solver`)
+    uses all of them, ``NetworkMode.PCST`` only the economics.
     Supply/return temperature are NOT repeated here — they are taken from
     :class:`FHeatConfig` so there is exactly one source of truth.
     """
@@ -51,7 +51,6 @@ class TopothermConfig:
     source_max_power: float = 1e6   # kW
     pipes_c_irr: float = 0.08       # interest rate, piping
     pipes_lifetime: float = 40.0    # years
-    heat_loss_share: float = 0.15   # PCST only: estimated heat losses, share of the heat delivered
 
     _ALLOWED_MODES: ClassVar[frozenset] = frozenset({"economic", "forced"})
 
@@ -61,8 +60,6 @@ class TopothermConfig:
                 f"optimization_mode '{self.optimization_mode}' is not allowed. "
                 f"Allowed values: {sorted(self._ALLOWED_MODES)}"
             )
-        if not 0.0 <= self.heat_loss_share < 1.0:
-            raise ValueError("heat_loss_share must be >= 0 and < 1.")
         if self.mip_gap < 0:
             raise ValueError("mip_gap must be >= 0.")
         if self.time_limit <= 0:
@@ -71,7 +68,7 @@ class TopothermConfig:
             raise ValueError("threads must be >= 1 or None.")
         if self.connection_buffer is not None:
             warnings.warn(
-                "TopothermConfig.connection_buffer is ignored: buildings are always "
+                "OptimizationConfig.connection_buffer is ignored: buildings are always "
                 "connected at right angles to the street.",
                 DeprecationWarning,
                 stacklevel=3,
@@ -93,7 +90,7 @@ class FHeatConfig:
 
     # Which algorithm builds the network
     network_mode: str = NetworkMode.PHASE0.value
-    topotherm: Optional[TopothermConfig] = None
+    optimization: Optional[OptimizationConfig] = None
     # Steiner mode only: weight of the route from the source when a building
     # is attached. 0 = least total network (Steiner tree), 1 = every building
     # on its shortest route (as Phase 0); in between trades network length
@@ -204,5 +201,5 @@ class FHeatConfig:
                 f"network_mode '{self.network_mode}' is not allowed. "
                 f"Allowed values: {sorted(allowed_modes)}"
             )
-        if self.network_mode == NetworkMode.EXPERT.value and self.topotherm is None:
-            self.topotherm = TopothermConfig()
+        if self.network_mode == NetworkMode.EXPERT.value and self.optimization is None:
+            self.optimization = OptimizationConfig()

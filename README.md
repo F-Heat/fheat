@@ -103,16 +103,16 @@ The `NETWORK` phase dispatches to an interchangeable backend, selected by `FHeat
 
 The objective is the annual profit: heat sold minus heat bought (for the buildings and the losses), minus the annuities of pipes and source capacity (`source_c_inv`, with the GLF of all connected buildings). `network_analysis` gets `iterations`, `solver_seconds` and `profit`. Buildings the source cannot reach stay unconnected (`connect = 0`, a warning is logged).
 
-The expert mode is opt-in: `pip install -e ".[topotherm]"` installs Pyomo and the open-source solvers HiGHS (`solver="highs"`) and SCIP (`solver="scip_persistent"`, the default); Gurobi or CPLEX work too. The extra and `TopothermConfig` keep their names for existing installs and applications. `import fheat_core` and the other modes work without them — fheat_solver is imported lazily.
+The expert mode is opt-in: `pip install -e ".[solver]"` installs Pyomo and the open-source solvers HiGHS (`solver="highs"`) and SCIP (`solver="scip_persistent"`, the default); Gurobi or CPLEX work too. `import fheat_core` and the other modes work without them — fheat_solver is imported lazily.
 
 ```python
-from fheat_core.config import FHeatConfig, NetworkMode, TopothermConfig
+from fheat_core.config import FHeatConfig, NetworkMode, OptimizationConfig
 
 config = FHeatConfig(
     supply_temperature=80.0,
     return_temperature=50.0,
     network_mode=NetworkMode.EXPERT.value,
-    topotherm=TopothermConfig(
+    optimization=OptimizationConfig(
         optimization_mode="economic",  # "economic" (default) | "forced"
         solver="scip_persistent",      # default; "highs" | "gurobi"
         heat_price=120e-3,             # €/kWh revenue
@@ -124,12 +124,12 @@ config = FHeatConfig(
 
 In `"economic"` mode the optimiser may leave unprofitable buildings unconnected; their `connect` flag is set to `0` so the load profile and summary stay consistent. If *nothing* is profitable the backend raises `NetworkBackendError` (code `empty_network`) rather than returning an empty network. See [`examples/burgsteinfurt_expert.py`](examples/burgsteinfurt_expert.py).
 
-**PCST** (`network_mode="pcst"`, `pip install -e ".[pcst]"`) is a fast heuristic for the economic choice: pcst_fast picks a tree on fheat_solver's simplified graph that collects the buildings' prizes for the pipes' costs. It reads the economics of `TopothermConfig` (the solver fields and `optimization_mode` are not used):
+**PCST** (`network_mode="pcst"`, `pip install -e ".[pcst]"`) is a fast heuristic for the economic choice: pcst_fast picks a tree on fheat_solver's simplified graph that collects the buildings' prizes for the pipes' costs. It reads the economics of `OptimizationConfig` (the solver fields and `optimization_mode` are not used):
 
-- **Prize of a building** [€/a]: `heat_price` · heat − `source_price` · heat · (1 + `heat_loss_share`) − source investment annuity · power · GLF of all buildings. `heat_loss_share` (default 0.15) is the estimated heat losses as a share of the heat delivered.
-- **Cost of an edge** [€/a]: one cost line over the pipe catalogue for the planning area, fitted from the smallest building's power to the power of all buildings × their GLF; only its intercept (power → 0) is used, times length, civil works multiplier and pipe annuity.
+- **Prize of a building** [€/a]: `heat_price` · heat − `source_price` · heat · (1 + loss share) − source investment annuity · power · GLF of all buildings. The loss share is the heat losses as a share of the heat delivered.
+- **Cost of an edge** [€/a]: a price per metre times length, civil works multiplier and pipe annuity. PCST tries three prices: (1) every edge at the €/m of the pipe the catalogue picks for the smallest building's power (the smallest DN); (2) every edge at the intercept b of one cost line over the planning area (smallest building's power … power of all buildings × their GLF); (3) b for street pipes, the smallest DN for house connections.
 
-The tree is then sized as every F|Heat net; `network_analysis` gets `solver_seconds` and the real `profit` (fheat_solver's rule). On Linux install pcst_fast with `--no-binary pcst_fast` (C++ compiler): its wheels return wrong trees under numpy 2.
+**Loss share search**, for each of the three prices: a tree for each loss share 0.05, 0.10 … 0.30, then in steps of 0.01 from 0.04 below to 0.04 above the share of the best of them. Every distinct tree is sized once as every F|Heat net and its real profit evaluated (fheat_solver's rule: sized pipes, real heat losses); the most profitable net of all prices is kept, so the result needs no start value; is its profit negative, PCST raises `NetworkBackendError` (code `empty_network`). `network_analysis` gets `iterations` (trees, 42), `price` (1–3, the price of the kept net), `solver_seconds`, the real `profit` and the measured `heat_loss_share` of that net (its heat losses per heat delivered to its buildings). On Linux install pcst_fast with `--no-binary pcst_fast` (C++ compiler): its wheels return wrong trees under numpy 2.
 
 ### Civil works / road surfaces
 
@@ -265,7 +265,7 @@ pip install -e .              # core pipeline + flexible adapter (your own data)
 pip install -e ".[nrw]"       # + NRW auto-download adapter (owslib, lxml)
 pip install -e ".[full]"      # everything: NRW adapter + German holidays
 pip install -e ".[full,dev]"  # everything + pytest, for development
-pip install -e ".[topotherm]" # + expert network mode (fheat_solver: Pyomo, HiGHS, SCIP)
+pip install -e ".[solver]" # + expert network mode (fheat_solver: Pyomo, HiGHS, SCIP)
 pip install -e ".[pcst]"      # + PCST network mode (pcst_fast)
 pip install -e ".[excel,plots]" # + Excel export and load profile charts of the results
 pip install -e ".[xwp]"       # + XWärmeplan export (xplan-tools; Python 3.13 and system GDAL, see below)
