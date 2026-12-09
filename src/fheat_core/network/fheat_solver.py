@@ -354,19 +354,19 @@ class _Problem:
             if key in seen:
                 break
             seen.add(key)
-            net, connected, profit = self.evaluate(G, built, terminals)
+            net, connected, profit, parts = self.evaluate(G, built, terminals)
             logger.info("fheat_solver iteration %d: %d chains, %d buildings, profit %.0f €/a",
                         analysis["iterations"], len(built), int(connected.sum()), profit)
             if best is None or profit > best[2]:
-                best = (net, connected, profit, limit)
+                best = (net, connected, profit, parts, limit)
             if limit is not None:
                 break  # the time limit is spent
             self.update(net, built, len(terminals))
-        net, connected, profit, limit = best
+        net, connected, profit, parts, limit = best
         if not connected.any():
             raise NetworkBackendError("fheat_solver built an empty network: no connection was profitable.",
                                       code=EMPTY_NETWORK)
-        analysis["profit"] = profit
+        analysis.update(profit=profit, **parts)
         return net, connected, limit
 
     def solve(self, ocfg, time_limit):
@@ -461,7 +461,7 @@ class _Problem:
         return m, arcs, terminals
 
     def evaluate(self, G, built, terminals):
-        """``(net, connected per building, real annual profit)`` of the built chains, sized as every F|Heat net."""
+        """``(net, connected per building, annual profit, its parts)`` of the built chains, sized as every F|Heat net."""
         edges = [e for c in built for e in self.chains[c].edges]
         connected = np.array([(c.x, c.y) in terminals for c in self.buildings[cols.CENTROID]])
         source = gpd.GeoDataFrame(geometry=[Point(self.start)], crs=self.buildings.crs)
@@ -470,17 +470,18 @@ class _Problem:
             power_att=cols.THERMAL_POWER, htemp=self.ht, ltemp=self.lt, crs=self.buildings.crs,
         )
         if net.empty:
-            return net, connected, 0.0
+            return net, connected, 0.0, {}
         loss_kwh = float(net[cols.HEAT_LOSS].sum())
         power = sum(sum(self.demand[n]) for n in terminals)
         n_connected = int(connected.sum())
-        profit = (
-            sum(self.sold[n] for n in terminals)
-            - self.config.optimization.source_price * loss_kwh
-            - self.ann_source * (calculate_glf(max(n_connected, 1)) * power + loss_kwh / HOURS)
-            - self.ann_pipe * pipe_cost(net, self.pipe_info, self.mult)
-        )
-        return net, connected, float(profit)
+        parts = {  # €/a
+            "margin": float(sum(self.sold[n] for n in terminals)),
+            "loss_cost": float(self.config.optimization.source_price * loss_kwh),
+            "source_annuity": float(self.ann_source * (calculate_glf(max(n_connected, 1)) * power + loss_kwh / HOURS)),
+            "pipe_annuity": float(self.ann_pipe * pipe_cost(net, self.pipe_info, self.mult)),
+        }
+        profit = parts["margin"] - parts["loss_cost"] - parts["source_annuity"] - parts["pipe_annuity"]
+        return net, connected, profit, parts
 
     def update(self, net, built, n_connected) -> None:
         """The built chains take the GLF and heat losses of the sized net; the source the GLF of all connected."""

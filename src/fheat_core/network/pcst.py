@@ -60,7 +60,7 @@ class PcstBackend(FheatSolverBackend):
     def _optimise(self, problem, G, ocfg):
         started = time.perf_counter()
         heat = _heat(problem)
-        nets = {}  # built chains -> (net, connected, real profit, heat delivered, price); a tree is sized once
+        nets = {}  # built chains -> (net, connected, real profit, heat delivered, price, parts); sized once
         trees = 0
 
         def profit_at(share, price, per_m):
@@ -70,9 +70,9 @@ class PcstBackend(FheatSolverBackend):
             trees += 1
             key = frozenset(built)
             if key not in nets:
-                net, connected, profit = problem.evaluate(G, built, terminals)
+                net, connected, profit, parts = problem.evaluate(G, built, terminals)
                 nets[key] = (net, connected, profit if connected.any() and not net.empty else -math.inf,
-                             sum(heat[n] for n in terminals), price)
+                             sum(heat[n] for n in terminals), price, parts)
                 logger.info("PCST %s, loss share %.2f: %d buildings, profit %.0f €/a",
                             PRICES[price], share, int(connected.sum()), nets[key][2])
             return nets[key]
@@ -84,13 +84,14 @@ class PcstBackend(FheatSolverBackend):
             for k in range(-steps, steps + 1):
                 if k:
                     profit_at(round(best_share + k * FINE_STEP, 2), price, per_m)
-        net, connected, profit, delivered, price = max(nets.values(), key=lambda r: r[2])
+        net, connected, profit, delivered, price, parts = max(nets.values(), key=lambda r: r[2])
         if profit < 0:  # sized pipes and real losses cost more than the tree's prices: a tree may lose money
             raise NetworkBackendError("PCST found no profitable network: every tree loses money once sized.",
                                       code=EMPTY_NETWORK)
         self.analysis.update(
             iterations=trees, price=price + 1, solver_seconds=time.perf_counter() - started, profit=profit,
             heat_loss_share=float(net[cols.HEAT_LOSS].sum()) / delivered,  # measured, against this net's heat
+            **parts,
         )
         return net, connected, None
 

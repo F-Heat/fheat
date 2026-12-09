@@ -125,7 +125,8 @@ def test_forced_connects_every_reachable_building_on_the_cheapest_routes(parcels
     assert net.loc[net[cols.TYPE] == STREET, cols.LENGTH].sum() == pytest.approx(120.0)  # straight street + link
     assert all(y > -10 for line in net.geometry for _, y in line.coords)  # not into the dead end (to y = -40)
     assert state.network_analysis["iterations"] >= 1
-    assert "profit" in state.network_analysis
+    a = state.network_analysis  # the profit is the margin minus its three costs
+    assert a["profit"] == pytest.approx(a["margin"] - a["loss_cost"] - a["source_annuity"] - a["pipe_annuity"])
 
 
 def test_the_net_is_sized_with_the_glf_of_the_buildings_behind_each_pipe(parcels_gdf, temperature_series):
@@ -250,8 +251,8 @@ def test_pcst_fails_when_the_sized_net_loses_money(parcels_gdf, temperature_seri
     evaluate = fheat_solver._Problem.evaluate
 
     def losing(self, G, built, terminals):
-        net, connected, _ = evaluate(self, G, built, terminals)
-        return net, connected, -1.0
+        net, connected, _, parts = evaluate(self, G, built, terminals)
+        return net, connected, -1.0, parts
 
     with pytest.MonkeyPatch.context() as mp, pytest.raises(NetworkBackendError) as err:
         mp.setattr(fheat_solver._Problem, "evaluate", losing)
