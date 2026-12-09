@@ -17,7 +17,7 @@ routes that need larger pipes.
 
 Every edge costs its length times the civil works multiplier
 m = (1 − s) + s·f (s = ``civil_cost_share``, f from the civil works layers),
-the same multiplier topotherm and the net's ``pipe_cost`` use. The pipe's own
+the same multiplier fheat_solver and the net's ``pipe_cost`` use. The pipe's own
 €/m is left out: it depends on the DN, which is only known after routing.
 Without civil works layers the cost is the length.
 """

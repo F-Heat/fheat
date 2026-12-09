@@ -10,10 +10,8 @@ with the edited geometry, with the formulas of the network step:
 * GLF, volume flow, DN, velocity, heat losses and pipe costs.
 
 A house connection is input: its ``thermal_power`` is the power of its
-building and stays. Every other edge carries what flows behind it, by the
-rule of the backend that built the net (:func:`heat_loss_rule`): the sum of
-the house connections behind it (Dijkstra), or that plus topotherm's heat
-losses of every pipe on the way, ``(a · P_in + b) · length`` (topotherm). A DN chosen by hand (``nominal_diameter_manual``) stays
+building and stays. Every other edge carries the sum of the house
+connections behind it, for the nets of every backend. A DN chosen by hand (``nominal_diameter_manual``) stays
 while it carries the flow, else it is raised to the sized one. Pipes without
 a connection to the source carry nothing and keep their DN.
 
@@ -23,9 +21,6 @@ for the edited pipes (:func:`fheat_core.algorithms.civil_cost.civil_factors_for_
 :func:`fheat_core.algorithms.under_buildings.mark_length_under_buildings`).
 """
 from __future__ import annotations
-
-import logging
-from collections import defaultdict
 
 import geopandas as gpd
 import networkx as nx
@@ -41,11 +36,7 @@ from fheat_core.algorithms.network import (
     pipe_index,
 )
 from fheat_core.algorithms.under_buildings import line_ends
-from fheat_core.config import NetworkMode
-from fheat_core.network.base import NetworkBackendError
 from fheat_core.network.costs import annotate_network_costs
-
-logger = logging.getLogger(__name__)
 
 #: Distance [m] within which a pipe end that meets no other end joins the
 #: nearest one: an edit in a web map moves an untouched end by millimetres
@@ -53,7 +44,7 @@ logger = logging.getLogger(__name__)
 #: apart or together: street vertices of a net can be millimetres apart.
 NODE_TOLERANCE = 0.05
 #: Distance [m] within which ends are the same point: the float noise of a
-#: stored geometry (ends of a stored topotherm net differ by nanometres).
+#: stored geometry (ends of a stored net may differ by nanometres).
 SAME_POINT = 1e-6
 
 
@@ -64,12 +55,8 @@ def recalculate_net(
     supply_temperature: float,
     return_temperature: float,
     civil_cost_share: float,
-    heat_losses: dict | None = None,
 ) -> tuple[gpd.GeoDataFrame, dict]:
     """``net`` with length, flows, DN, losses and costs following its geometry.
-
-    ``heat_losses`` are the coefficients ``a``, ``b`` of :func:`heat_loss_rule`
-    for a net of topotherm; without them an edge carries the plain sum.
 
     ``source`` is the heat source (a shapely point in the CRS of the net); the
     net starts at the pipe ends on it (``NODE_TOLERANCE``), without one every
@@ -107,10 +94,6 @@ def recalculate_net(
             power[edge] += stored_power[row]
     n_buildings[is_house] = 1
     power[is_house] = stored_power[is_house]
-    if heat_losses is not None:
-        stored_length = pd.to_numeric(out[cols.LENGTH], errors="coerce").to_numpy(float)
-        lossy, carried = _power_with_losses(graph, distance, paths, is_house, stored_power, stored_length, length, heat_losses)
-        power[carried] = lossy[carried]
 
     catalogue = list(pipe_info["DN"])
     manual = (
@@ -149,50 +132,6 @@ def recalculate_net(
     if raised:  # only the raised pipes lose the mark; pipes without one stay without
         out.loc[out.index[raised], cols.NOMINAL_DIAMETER_MANUAL] = False
     return annotate_network_costs(out, None, pipe_info, civil_cost_share), report
-
-
-def heat_loss_rule(config) -> dict | None:
-    """How an edge's power grows with the pipes behind it, for the backend of ``config``.
-
-    topotherm's heat losses ``{"a", "b"}`` (:func:`~fheat_core.network.topotherm_backend.heat_loss_regression`)
-    for its nets, None (the plain sum) for every other backend.
-    """
-    if config.network_mode != NetworkMode.EXPERT.value:
-        return None
-    from fheat_core.network.topotherm_backend import heat_loss_regression
-
-    try:
-        return heat_loss_regression(config)
-    except NetworkBackendError as exc:  # an edit must not fail: the sum is the next best rule
-        logger.warning("topotherm not available, the net is recalculated without its heat losses: %s", exc)
-        return None
-
-
-def _power_with_losses(graph, distance, paths, is_house, stored_power, stored_length, length, losses):
-    """topotherm's power of every edge on the way from the source, and which edges got one.
-
-    From the far end to the source: a pipe carries what flows into the pipes
-    behind its end and its own losses, ``P_in = (P_out + b·l) / (1 − a·l)``.
-    A house connection's building demand comes from its stored power and
-    length, so a new length changes its own losses too.
-    """
-    a, b = losses["a"], losses["b"]
-    power = np.zeros(len(length))
-    carried = np.zeros(len(length), dtype=bool)
-    behind = defaultdict(float)  # power flowing into the pipes behind a node
-    for node in sorted(distance, key=distance.get, reverse=True):
-        path = paths[node]
-        if len(path) < 2:
-            continue  # the source
-        row = graph.edges[path[-2], node]["row"]
-        p_out = behind[node]
-        if is_house[row]:
-            old = stored_length[row] if np.isfinite(stored_length[row]) else length[row]
-            p_out += stored_power[row] * (1 - a * old) - b * old
-        power[row] = (p_out + b * length[row]) / (1 - a * length[row])
-        carried[row] = True
-        behind[path[-2]] += power[row]
-    return power, carried
 
 
 def _nodes(lines, source) -> tuple[np.ndarray, np.ndarray, int | None]:

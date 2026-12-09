@@ -65,10 +65,10 @@ def test_values_follow_the_new_dn():
     assert resized[cols.CIVIL_COST] == pytest.approx(100 * _pipe("PEX 40")["cost_main"] * 0.6 * 1.25)
 
 
-def test_house_connection_keeps_its_price_list():
+def test_house_connection_costs_as_a_route_pipe():
     net = _net(((0, 0), (0, 10), 1, 15.0, cols.EDGE_TYPE_HOUSE_CONNECTION))
     resized = resize_pipes(net, "PEX 25", PIPES, SUPPLY, RETURN, SHARE).iloc[0]
-    assert resized[cols.PIPE_COST] == pytest.approx(10 * _pipe("PEX 25")["cost_h-connect"] * (0.4 + 0.6 * 1.25))
+    assert resized[cols.PIPE_COST] == pytest.approx(10 * _pipe("PEX 25")["cost_main"] * (0.4 + 0.6 * 1.25))
 
 
 def test_possible_diameters_start_at_the_sized_one():
