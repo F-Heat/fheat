@@ -5,6 +5,8 @@ This is the historical fheat_core behaviour, moved verbatim out of
 """
 from __future__ import annotations
 
+import networkx as nx
+
 from fheat_core import columns as cols
 from fheat_core.algorithms.geometry import (
     add_centroids,
@@ -32,7 +34,31 @@ class DijkstraBackend(NetworkBackend):
         # civil_layers is not used: the topology stays length-based and the
         # step writes the civil works factors onto the finished net.
         pipe_info = resolve_pipe_info(adapter)
+        G, buildings, source = self._graph(buildings, streets, source)
+        buildings = self._mark_unreachable(G, buildings, source)
+        connected = buildings[buildings[cols.CONNECT] == 1]
+        return self._network(G, connected, source, pipe_info, civil_layers, config), buildings
 
+    @staticmethod
+    def _mark_unreachable(G, buildings, source):
+        start = (source.geometry.iloc[0].x, source.geometry.iloc[0].y)
+        reachable = nx.node_connected_component(G, start) if start in G else set()
+        unreachable = [
+            index for index, point in buildings[cols.CENTROID].items()
+            if (point.x, point.y) not in reachable
+        ]
+        if not unreachable:
+            return buildings
+        buildings = buildings.copy()
+        buildings.loc[unreachable, cols.CONNECT] = 0
+        return buildings
+
+    @staticmethod
+    def _graph(buildings, streets, source):
+        """``(G, buildings, source)``: the street graph with house and source connections.
+
+        ``buildings`` and ``source`` come back with their centroid and connection point.
+        """
         buildings = add_centroids(buildings)
         buildings = closest_points_to_streets(buildings, streets, centroid_col="centroid")
 
@@ -49,7 +75,7 @@ class DijkstraBackend(NetworkBackend):
         G = connect_source_to_graph(G, source)
         G = add_edge_lengths(G)
         raise_if_cancelled()
-        return self._network(G, buildings, source, pipe_info, civil_layers, config), buildings
+        return G, buildings, source
 
     def _network(self, G, buildings, source, pipe_info, civil_layers, config):
         """The sized net on the street graph ``G``; subclasses choose its routes."""

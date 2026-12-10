@@ -1,6 +1,6 @@
 """Tests for the cooperative cancellation (fheat_core.cancel).
 
-The expert mode's interrupt of HiGHS is tested in test_network_expert.py.
+The expert mode's interrupt of HiGHS is tested in test_fheat_solver.py.
 """
 from __future__ import annotations
 

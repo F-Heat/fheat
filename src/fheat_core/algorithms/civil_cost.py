@@ -1,6 +1,6 @@
 """Civil works cost factor per route from land use and road surface layers.
 
-The standardised pipe costs (``cost_main`` / ``cost_h-connect`` in €/m) are
+The standardised pipe costs (``cost_main`` in €/m) are
 split into two parts:
 
 * **civil works** (trench, backfill, surface restoration) — the share

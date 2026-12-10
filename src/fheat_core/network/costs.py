@@ -1,16 +1,15 @@
 """Pipe investment per network edge.
 
 Every edge gets its civil works factor ``f`` (from the civil works layers),
-the standardised pipe costs ``c`` of its DN [€/m] — ``cost_main`` for routes,
-``cost_h-connect`` for house connections — and with the civil works share
+the standardised pipe costs ``c`` of its DN [€/m] — ``cost_main``, the same
+for routes and house connections — and with the civil works share
 ``s`` (``FHeatConfig.civil_cost_share``)::
 
     pipe_cost  = length · c · ((1 − s) + s · f)
     civil_cost = length · c · s · f
 
-The same for every backend: Dijkstra builds a length-based topology, the
-costs are written onto the finished net; topotherm already chose its
-topology with the same multiplier and hands its factors over.
+The same for every backend: the costs are written onto the finished net.
+Steiner and fheat_solver already chose their routes with the same multiplier.
 """
 from __future__ import annotations
 
@@ -25,9 +24,8 @@ from fheat_core.algorithms.civil_cost import civil_factors_for_lines, cost_multi
 
 logger = logging.getLogger(__name__)
 
-#: Cost columns of the pipe catalogue [€ per metre of trench].
+#: Cost column of the pipe catalogue [€ per metre of trench], for every edge.
 COST_MAIN = "cost_main"
-COST_HOUSE_CONNECTION = "cost_h-connect"
 
 
 def civil_layers(state) -> list:
@@ -41,19 +39,13 @@ def civil_layers(state) -> list:
 
 def _unit_costs(net: pd.DataFrame, pipe_info: pd.DataFrame | None) -> pd.Series:
     """Standardised pipe costs [€/m] per edge, NaN where unknown."""
-    if pipe_info is None or not {"DN", COST_MAIN, COST_HOUSE_CONNECTION} <= set(pipe_info.columns):
-        logger.warning(
-            "The pipe catalogue has no cost columns (%s, %s): the net gets no pipe costs.",
-            COST_MAIN, COST_HOUSE_CONNECTION,
-        )
+    if pipe_info is None or not {"DN", COST_MAIN} <= set(pipe_info.columns):
+        logger.warning("The pipe catalogue has no cost column %s: the net gets no pipe costs.", COST_MAIN)
         return pd.Series(np.nan, index=net.index, dtype=float)
 
     catalogue = pipe_info.drop_duplicates("DN").set_index("DN")
     dn = net[cols.NOMINAL_DIAMETER]
-    main = dn.map(pd.to_numeric(catalogue[COST_MAIN], errors="coerce"))
-    house = dn.map(pd.to_numeric(catalogue[COST_HOUSE_CONNECTION], errors="coerce"))
-    is_house = net[cols.TYPE] == cols.EDGE_TYPE_HOUSE_CONNECTION
-    unit = house.where(is_house, main).astype(float)
+    unit = dn.map(pd.to_numeric(catalogue[COST_MAIN], errors="coerce")).astype(float)
 
     unknown = unit.isna() & dn.notna()
     if unknown.any():
@@ -69,8 +61,8 @@ def annotate_network_costs(
 ) -> gpd.GeoDataFrame:
     """Add ``civil_cost_factor``, ``road_surface``, ``pipe_cost`` and ``civil_cost``.
 
-    A ``civil_cost_factor`` the backend already set (topotherm, from its
-    candidate edges) is kept; otherwise the edges are intersected with
+    A ``civil_cost_factor`` already on every edge (e.g. a net whose DN was
+    changed by hand) is kept; otherwise the edges are intersected with
     ``layers``. Without usable layers the factor is 1.0. Without cost columns
     in ``pipe_info`` the costs are NaN.
     """

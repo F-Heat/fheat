@@ -98,6 +98,14 @@ class TestAdjustStep:
         adjust.run(state, cfg, adapter)
         assert state.buildings_gdf.geometry.iloc[0].is_valid
 
+    def test_rejects_geographic_crs(self, stub_adapter, cfg):
+        state = PipelineState()
+        download.run(state, cfg, stub_adapter)
+        state.buildings_gdf = state.buildings_gdf.to_crs("EPSG:4326")
+        state.streets_gdf = state.streets_gdf.to_crs("EPSG:4326")
+        with pytest.raises(SchemaError, match="projected CRS in metres"):
+            adjust.run(state, cfg, stub_adapter)
+
     @staticmethod
     def _adjusted(buildings_gdf, streets_gdf, parcels_gdf, source_gdf, basis):
         cfg = FHeatConfig(heat_demand_basis=basis)
@@ -426,8 +434,7 @@ class TestResultsStep:
         self, buildings_gdf, streets_gdf, parcels_gdf, source_gdf,
         pipe_info_df, temperature_series, cfg,
     ):
-        """phase0 skips a building the router cannot reach. It stays connected,
-        so it counts in the building summary but has no house connection edge."""
+        """An unreachable building is excluded from the result as well as the net."""
         isolated_street = gpd.GeoDataFrame(
             {cols.ROUTABLE: [1], "geometry": [LineString([(0, 300), (60, 300)])]},
             crs=CRS, geometry="geometry",
@@ -462,11 +469,12 @@ class TestResultsStep:
         results.run(state, cfg, adapter)
 
         s = state.result_summary
-        assert s["total_buildings"] == 4
+        assert state.buildings_gdf.loc[3, cols.CONNECT] == 0
+        assert s["total_buildings"] == 3
         assert state.pipe_summary_df[cols.N_HOUSE_CONNECTIONS].sum() == 3
         summary = state.building_summary_df.set_index(cols.LOAD_PROFILE)
-        assert summary.loc["GKO", cols.N_BUILDINGS] == 1
-        assert summary[cols.N_BUILDINGS].sum() == 4
+        assert summary.loc["GKO", cols.N_BUILDINGS] == 0
+        assert summary[cols.N_BUILDINGS].sum() == 3
         assert s["total_house_connection_length_m"] + s["total_route_length_m"] == pytest.approx(
             s["total_network_length_m"], abs=0.11
         )
@@ -509,12 +517,7 @@ def _expected_pipe_cost(net, share):
     from fheat_core.resources import load_pipe_info
 
     catalogue = load_pipe_info().set_index("DN")
-    house = net[cols.TYPE] == cols.EDGE_TYPE_HOUSE_CONNECTION
-    c = np.where(
-        house,
-        net[cols.NOMINAL_DIAMETER].map(catalogue["cost_h-connect"]),
-        net[cols.NOMINAL_DIAMETER].map(catalogue["cost_main"]),
-    )
+    c = net[cols.NOMINAL_DIAMETER].map(catalogue["cost_main"]).to_numpy()
     f = net[cols.CIVIL_COST_FACTOR].to_numpy()
     return float((net[cols.LENGTH] * c * cost_multiplier(f, share)).sum())
 
@@ -632,4 +635,4 @@ class TestCivilCosts:
         assert "total_pipe_cost_eur" not in state.result_summary
         assert "total_civil_cost_eur" not in state.result_summary
         assert cols.PIPE_COST not in state.pipe_summary_df.columns
-        assert any("no cost columns" in r.getMessage() for r in caplog.records)
+        assert any("no cost column" in r.getMessage() for r in caplog.records)

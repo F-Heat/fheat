@@ -22,6 +22,7 @@ def run(state: PipelineState, config, adapter) -> PipelineState:
     # The heat source is only needed from the NETWORK step on.
     if state.source_gdf is not None:
         SourceSchema.validate(state.source_gdf)
+    _require_metric_crs(state.buildings_gdf, state.streets_gdf)
 
     state.buildings_gdf = _fix_geom(state.buildings_gdf)
     state.streets_gdf = _fix_geom(state.streets_gdf)
@@ -30,6 +31,20 @@ def run(state: PipelineState, config, adapter) -> PipelineState:
 
     state.phase = Phase.ADJUSTED
     return state
+
+
+def _require_metric_crs(buildings: gpd.GeoDataFrame, streets: gpd.GeoDataFrame) -> None:
+    """Lengths, buffers and distances in the pipeline are measured in metres."""
+    crs = buildings.crs
+    if (
+        crs is None
+        or not crs.is_projected
+        or not crs.axis_info
+        or crs.axis_info[0].unit_name not in ("metre", "meter")
+    ):
+        raise SchemaError("Buildings: a projected CRS in metres is required (for example EPSG:25832).")
+    if streets.crs != crs:
+        raise SchemaError("Streets: CRS must match the buildings CRS.")
 
 
 #: Building column each ``FHeatConfig.heat_demand_basis`` selects.

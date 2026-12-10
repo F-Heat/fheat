@@ -168,7 +168,7 @@ class DataAdapter(ABC):
     def provide_pipe_info(self) -> Optional[pd.DataFrame]:
         """Optional: pipe catalogue (DN, di, U-Value, max_volumeFlow). None → core default.
 
-        The cost columns cost_main and cost_h-connect [€/m] are optional:
+        The cost column cost_main [€/m, routes and house connections] is optional:
         without them the network gets no pipe costs (a warning is logged).
         """
         return None
