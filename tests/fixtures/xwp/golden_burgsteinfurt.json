@@ -1,18 +1,18 @@
 {
   "counts": {
     "WP_Bereich": 1,
-    "WP_GebaeudeBaublock": 588,
+    "WP_GebaeudeBaublock": 62,
     "WP_Plan": 1,
     "WP_Waermelinie": 122,
     "WP_Waermenetz": 1,
-    "WP_WaermeversorgungsgebietZieljahr": 2
+    "WP_WaermeversorgungsgebietZieljahr": 1
   },
   "sums": {
     "WP_GebaeudeBaublock.nutzflaeche": 12.8,
     "WP_Waermelinie.laenge": 12481.4,
     "WP_Waermelinie.waermeMenge": 17821.7,
-    "WP_Waermenetz.laenge": 5171.6,
-    "WP_WaermeversorgungsgebietZieljahr.waermeMenge": 17838.0
+    "WP_Waermenetz.laenge": 9782.6,
+    "WP_WaermeversorgungsgebietZieljahr.waermeMenge": 8018.0
   },
   "network": {
     "anzahlGebaeudeAnschluss": 294,
@@ -20,32 +20,31 @@
     "flaeche_ha": 36.4
   },
   "eignungWaermenetz": {
-    "5000": 2
+    "5000": 1
   },
   "baublock": {
     "gebaeudetyp": {
-      "1000": 516,
-      "10004": 24,
-      "2000": 24,
-      "20003": 1,
-      "20006": 3,
-      "20007": 1,
-      "20009": 9,
-      "20010": 10
+      "1000": 50,
+      "10004": 2,
+      "2000": 6,
+      "20006": 1,
+      "20009": 2,
+      "20010": 1
     },
-    "ueberwiegendBaujahr": {
-      "1000": 142,
-      "2000": 123,
-      "3000": 18,
-      "4000": 238,
-      "5000": 58,
-      "9999": 9
+    "ueberwiegendBaujahrJZ": {
+      "2100": 15,
+      "3100": 14,
+      "3200": 3,
+      "3300": 2,
+      "3500": 7,
+      "4100": 11,
+      "4300": 10
     }
   },
   "issues": [],
   "notes": [
     "plan boundary: the union of the parcels (no boundary passed)",
     "heat lines cut at the plan boundary: 3; 82.7 MWh/a of their heat demand lies outside and is not exported",
-    "building blocks are single buildings: whether to publish them at this resolution is the municipality's decision (data protection)"
+    "building blocks of a single building: 7; whether to publish them is the municipality's decision (data protection)"
   ]
 }

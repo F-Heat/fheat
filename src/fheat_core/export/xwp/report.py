@@ -6,10 +6,9 @@ from pathlib import Path
 from typing import Optional
 
 # Levels of a finding:
-# structure: fields, code lists, units, references (xplan-tools)
-# schema: the GML against the XSD (with schema_dir)
+# schema: the GML against the XSD, once the other levels have no finding
 # consistency: the export against the F|Heat result it came from
-# conformity: the conformity conditions of the schema documentation (mapping.CONFORMITY)
+# conformity: the conformity conditions of the standard that the XSD does not enforce (mapping.CONFORMITY)
 # A finding on any level means no file is written.
 
 
@@ -25,7 +24,7 @@ class ExportReport:
     file: Optional[Path] = None                             # the written GML; None with findings
     counts: dict[str, int] = field(default_factory=dict)   # feature type -> number of features
     issues: list[Issue] = field(default_factory=list)
-    schema_checked: bool = False                            # False: no XSD given, level "schema" skipped
+    schema_checked: bool = False                            # False: stopped by findings before the file was built
     notes: list[str] = field(default_factory=list)          # what the user should know; not findings, ok stays
 
     @property

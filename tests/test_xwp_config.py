@@ -1,4 +1,4 @@
-"""XWPExportConfig and the Regionalschlüssel rule; no xplan-tools needed."""
+"""XWPExportConfig and the Regionalschlüssel rule."""
 from __future__ import annotations
 
 import datetime
@@ -16,6 +16,8 @@ def plan_config(**overrides) -> XWPExportConfig:
         municipality_name="Steinfurt",
         municipality_key="05566084",
         base_year=2022,
+        plan_status="5000",
+        reporting="9000",
         decision_date=datetime.date(2026, 6, 30),
     )
     values.update(overrides)
@@ -50,10 +52,31 @@ class TestPlanMode:
     def test_regional_key_overrides_the_derived_one(self):
         assert plan_config(regional_key="073355003022").resolved_regional_key == "073355003022"
 
-    @pytest.mark.parametrize("missing", ["plan_name", "municipality_name", "base_year", "decision_date"])
+    @pytest.mark.parametrize("missing", ["plan_name", "municipality_name", "base_year", "plan_status", "reporting",
+                                         "decision_date"])
     def test_mandatory_plan_attributes(self, missing):
         with pytest.raises(ValueError, match=missing):
             plan_config(**{missing: None})
+
+    @pytest.mark.parametrize("status", ["1000", "3000", "4000", "8000"])
+    def test_only_a_decided_plan_needs_a_decision_date(self, status):
+        assert plan_config(plan_status=status, decision_date=None).decision_date is None
+
+    @pytest.mark.parametrize("field, code", [("plan_status", "2000"), ("reporting", "1000"), ("reporting", "4000")])
+    def test_codes_for_content_fheat_does_not_write_raise(self, field, code):
+        with pytest.raises(ValueError, match="does not write"):
+            plan_config(**{field: code})
+
+    @pytest.mark.parametrize("procedure, legal_basis, allowed", [
+        ("4000", "2000", True), ("4000", "1000", False), ("5100", "3000", False), ("5200", "2000", True),
+        ("9000", "4000", True), ("9000", "1000", False), ("3100", "1000", True),
+    ])
+    def test_procedure_and_legal_basis_fit(self, procedure, legal_basis, allowed):
+        if allowed:
+            plan_config(procedure=procedure, legal_basis=legal_basis)
+        else:
+            with pytest.raises(ValueError, match="needs legal_basis"):
+                plan_config(procedure=procedure, legal_basis=legal_basis)
 
     def test_needs_a_municipality_key(self):
         with pytest.raises(ValueError, match="municipality_key"):
@@ -63,15 +86,15 @@ class TestPlanMode:
         assert plan_config(decision_date="2026-06-30").decision_date == datetime.date(2026, 6, 30)
 
     @pytest.mark.parametrize("field, code", [
-        ("procedure", "9999"), ("legal_basis", "4000"), ("network_status", "4000"),
-        ("network_medium", "5000"), ("supply_type", "9999"), ("source_energy_carrier", "1"),
+        ("procedure", "3000"), ("legal_basis", "5000"), ("network_status", "5000"),
+        ("network_medium", "5000"), ("supply_type", "9999"), ("plan_status", "9000"), ("reporting", "5000"),
     ])
     def test_unknown_codes_raise(self, field, code):
         with pytest.raises(ValueError, match="is not a code of"):
             plan_config(**{field: code})
 
     def test_codes_as_numbers(self):
-        assert plan_config(supply_type=1000, source_energy_carrier=72002).supply_type == "1000"
+        assert plan_config(supply_type=1000).supply_type == "1000"
 
     @pytest.mark.parametrize("year, cls", [
         ("zieljahr", "WP_WaermeversorgungsgebietZieljahr"),
@@ -95,8 +118,7 @@ class TestPlanMode:
         assert plan_config().suitability_thresholds is None
         assert plan_config(suitability_thresholds=[415, 175, 70]).suitability_thresholds == (415.0, 175.0, 70.0)
 
-    @pytest.mark.parametrize("overrides", [{}, {"source_energy_carrier": "72002", "supply_year": "2030",
-                                                "suitability_thresholds": (415, 175, 70)}])
+    @pytest.mark.parametrize("overrides", [{}, {"supply_year": "2030", "suitability_thresholds": (415, 175, 70)}])
     def test_round_trip_through_dict(self, overrides):
         config = plan_config(**overrides)
         assert XWPExportConfig.from_dict(config.to_dict()) == config

@@ -1,13 +1,11 @@
 """The tables of the XWaermeplan export against the original of the XLeitstelle and against F|Heat.
 
-``tests/test_xwp_mapping.py`` compares the tables with the model xplan-tools
-ships; this file compares them with the sources that model is generated from:
-the XSD 0.9.6 for classes, multiplicities and code lists, and the feature
-catalogue (Objektartenkatalog) for the units, which the XSD does not carry.
-It also checks that every source of an attribute exists on the F|Heat side,
-so renaming a column or summary key fails here and not in the export, and
-that every building function the NRW adapter knows has a building type.
-Needs neither xplan-tools nor GDAL, so it runs in the normal test matrix.
+Compares the tables with the XSD 1.0 for classes, order, multiplicities and
+code lists, and with the feature catalogue (Objektartenkatalog) for the units,
+which the XSD does not carry. It also checks that every source of an attribute
+exists on the F|Heat side, so renaming a column or summary key fails here and
+not in the export, and that every building function the NRW adapter knows has
+a building type.
 """
 from __future__ import annotations
 
@@ -27,22 +25,22 @@ from fheat_core.export.xwp.mappers import RULES, NetworkResult
 from fheat_core.schemas import RESULT_SUMMARY_SCHEMA, BuildingsSchema, PolygonsSchema, WLDSchema
 
 FIXTURES = Path(__file__).parent / "fixtures" / "xwp"
-XSD = FIXTURES / "xsd-0.9.6" / "waermeplan.xsd"
-UNITS = FIXTURES / "oak-0.9.6-einheiten.json"
+XSD = FIXTURES / "xsd-1.0" / "waermeplan.xsd"
+UNITS = FIXTURES / "oak-1.0-einheiten.json"
 XS = "{http://www.w3.org/2001/XMLSchema}"
 
 #: git blobs of the sources named in tests/fixtures/xwp/README.md
-XSD_BLOB = "7898e8bf809b427db4034e35820deba06c55dc6e"
-CATALOGUE_BLOB = "874124ca62a76a4d42835e265438896936d6d66d"
+XSD_BLOB = "22c972f46e9fe4453b8e95a3af9859ec1df4e884"
+CATALOGUE_BLOB = "715ea8f6c96c4abb4fcaea59d58a570cbcbb01ad"
 
 #: class -> F|Heat schema of the layer its rows come from (a building block: sums of its buildings)
 LAYER_SCHEMAS = {
     mapping.HEAT_LINE: WLDSchema,
-    mapping.SUPPLY_AREA_TARGET: PolygonsSchema,
+    mapping.SUPPLY_AREA_TARGET: PolygonsSchema,  # sums of its buildings, under the names of this layer
     mapping.SUPPLY_AREA_INTERIM: PolygonsSchema,
     mapping.BUILDING_BLOCK: BuildingsSchema,
 }
-REFERENCES = {"plan", "area", "areas"}  # what builder.build_collection sets
+REFERENCES = {"plan", "area"}  # what builder.build_features sets
 
 ATTRIBUTES = sorted((c, n) for c, n, _ in mapping.attributes())
 
@@ -103,6 +101,12 @@ def test_fixtures_are_the_named_sources():
     assert catalogue()["source"]["git_blob"] == CATALOGUE_BLOB
 
 
+def test_version_and_namespace_are_those_of_the_xsd():
+    root = ET.parse(XSD).getroot()
+    assert root.get("version") == mapping.SCHEMA_VERSION
+    assert root.get("targetNamespace") == mapping.NAMESPACE
+
+
 @pytest.mark.parametrize("code_list", sorted(mapping.CODE_LISTS))
 def test_code_lists_equal_the_xsd_enumerations(code_list):
     _, enums = schema()
@@ -129,6 +133,13 @@ def test_config_defaults_are_codes_of_the_xsd(field, code_list):
 @pytest.mark.parametrize("class_name, prop", ATTRIBUTES)
 def test_attributes_exist_in_the_xsd(class_name, prop):
     assert prop in properties(class_name)
+
+
+@pytest.mark.parametrize("class_name", sorted(mapping.CLASSES))
+def test_attributes_are_in_the_order_of_the_xsd(class_name):
+    """The writer takes the order of the table; the XSD rejects any other."""
+    table = list(mapping.CLASSES[class_name])
+    assert table == [name for name in properties(class_name) if name in table]
 
 
 @pytest.mark.parametrize("class_name", sorted(mapping.CLASSES))
@@ -165,30 +176,31 @@ def test_codes_of_the_rules_are_codes_of_the_xsd():
     _, enums = schema()
     assert mapping.NO_STATEMENT in enums["WP_EignungsstufeType"]
     assert mapping.NO_STATEMENT_SUPPLY_TYPES <= enums["WP_WaermeversorgungsgebietTypType"]
-    assert mapping.NO_STATEMENT_PROCEDURES | {mapping.SMALL_HEAT_PLANNING} <= enums["WP_VerfahrenArtType"]
-    assert mapping.EXISTING in enums["WP_StatusType"]
-    assert mapping.UNKNOWN in enums["WP_GebaeudeTypType"] & enums["WP_BaualtersklasseType"]
+    assert {mapping.REGULAR, *mapping.PROCEDURE_LEGAL_BASIS} <= enums["WP_VerfahrenArtType"]
+    assert set().union(*mapping.PROCEDURE_LEGAL_BASIS.values()) <= enums["WP_GesetzlicheGrundlageType"]
+    assert mapping.DECIDED | mapping.NOT_WRITTEN["plan_status"] <= enums["WP_PlanStatusType"]
+    assert mapping.NOT_WRITTEN["reporting"] <= enums["WP_ReportingDatenType"]
+    assert mapping.EXISTING in enums["WP_NetzStatusType"]
+    assert mapping.UNKNOWN in enums["WP_GebaeudeTypType"] & enums["WP_BaualtersklasseJZType"]
     assert {*mapping.FUNCTION_TYPES.values(), *mapping.BUILDING_TYPE_CODES.values()} <= enums["WP_GebaeudeTypType"]
-    assert set(mapping.AGE_PERIODS.values()) <= enums["WP_BaualtersklasseType"]
+    assert set(mapping.AGE_PERIODS.values()) <= enums["WP_BaualtersklasseJZType"]
 
 
-def test_construction_periods_are_the_main_categories_of_the_xsd():
-    """``mapping.PERIOD_YEARS`` holds the years the XSD gives the main categories of WP_Baualtersklasse."""
+def test_construction_periods_are_those_of_the_xsd():
+    """``mapping.PERIOD_YEARS`` holds the years the XSD gives WP_BaualtersklasseJZ."""
     def text(first, last):
-        return f"bis {last}" if first is None else f"ab {first}" if last is None else f"{first} bis {last}"
+        return f"vor {last + 1}" if first is None else f"ab {first}" if last is None else f"{first} bis {last}"
 
-    documentation = code_documentation("WP_Baualtersklasse")
-    main = {code for code in documentation if len(code) == 4 and code != mapping.UNKNOWN}
-    assert set(mapping.PERIOD_YEARS) == main
-    for code, years in mapping.PERIOD_YEARS.items():
-        assert documentation[code].removesuffix(" (Oberkategorie)") == text(*years)
+    documentation = code_documentation("WP_BaualtersklasseJZ")
+    del documentation[mapping.UNKNOWN]
+    assert {code: text(*years) for code, years in mapping.PERIOD_YEARS.items()} == documentation
 
 
-def test_lanuv_age_classes_fall_into_the_category_with_most_of_their_years():
-    """E15: a class across two categories gets the one with the larger part."""
+def test_lanuv_age_classes_fall_into_the_period_with_most_of_their_years():
+    """E15: a class across several periods gets the one with the larger part."""
     assert mapping.AGE_PERIODS == {
-        "1900": "1000", "1945": "1000", "1960": "2000", "1970": "2000", "1980": "3000", "1985": "3000",
-        "1995": "4000", "2000": "4000", "2005": "4000", "2010": "4000", "2015": "4000", "2022": "5000",
+        "1900": "1100", "1945": "2100", "1960": "3100", "1970": "3200", "1980": "3300", "1985": "3400",
+        "1995": "3500", "2000": "3500", "2005": "4100", "2010": "4100", "2015": "4200", "2022": "4300",
     }
 
 

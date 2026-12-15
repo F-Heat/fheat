@@ -6,11 +6,8 @@ code list (:data:`CLASSES`), and the codes F|Heat writes or accepts in
 :class:`XWPExportConfig`, with a short German label for forms. Apart from
 the defaults of :class:`XWPExportConfig`, the rest of the export names no
 class, attribute or code of XWaermeplan; a new schema version means updating
-this module. ``tests/test_xwp_mapping.py`` checks it
-against the model xplan-tools ships, ``tests/test_xwp_evidence.py`` against
-the XSD and the feature catalogue of the XLeitstelle and against the F|Heat
-schemas. The module needs no xplan-tools, so the configuration can be checked
-without it.
+this module. ``tests/test_xwp_evidence.py`` checks it against the XSD and the
+feature catalogue of the XLeitstelle and against the F|Heat schemas.
 """
 from __future__ import annotations
 
@@ -20,29 +17,54 @@ from typing import Any, Callable, Iterator, Optional
 
 from fheat_core import columns as cols
 
-#: xplan-tools application schema (prefix, major.minor) and the full version it must be
-APPSCHEMA = ("xwp", "0.9")
-SCHEMA_VERSION = "0.9.6"
-NAMESPACE = "http://www.xwaermeplan.de/0/9/6"
+SCHEMA_VERSION = "1.0"
+NAMESPACE = "http://www.xwaermeplan.de/1/0"
 
-# Code lists: code -> short label (from the alias in xplan-tools' model).
+# Code lists: code -> short label.
 PROCEDURE = {  # WP_VerfahrenArt
     "1000": "Regelverfahren",
     "2000": "Kleine Wärmeplanung",
-    "3000": "Vereinfachtes Verfahren",
-    "4000": "Verkürzte Wärmeplanung",
+    "3100": "Verkürzte Wärmeplanung, beplantes Gebiet",
+    "3200": "Verkürzte Wärmeplanung, Teilgebiet",
+    "4000": "Vereinfachtes Verfahren",
+    "5100": "Vereinfachtes Verfahren und verkürzte Wärmeplanung, beplantes Gebiet",
+    "5200": "Vereinfachtes Verfahren und verkürzte Wärmeplanung, Teilgebiet",
+    "9000": "keine Verfahrensart nach WPG oder Landesrecht",
 }
 
 LEGAL_BASIS = {  # WP_GesetzlicheGrundlage
     "1000": "WPG",
-    "2000": "Landesverordnung",
-    "3000": "Kommunalrichtlinie",
+    "2000": "Landesrecht zum WPG",
+    "3000": "Landesrecht vor dem WPG",
+    "4000": "Kommunalrichtlinie",
+    "9999": "sonstige",
 }
 
-NETWORK_STATUS = {  # WP_Status
+PLAN_STATUS = {  # WP_PlanStatus
+    "1000": "in Bearbeitung",
+    "2000": "Eignungsprüfung veröffentlicht",
+    "3000": "Entwurf zur Beteiligung",
+    "4000": "fachlich abgeschlossen, zur Beschlussfassung vorgelegt",
+    "5000": "beschlossen",
+    "6000": "beschlossen, nach Prüfung korrigiert",
+    "7000": "nach Korrektur erneut beschlossen",
+    "8000": "fertiggestellt ohne formalen Beschluss",
+}
+
+REPORTING = {  # WP_ReportingDaten
+    "1000": "aggregierte Daten im Plan",
+    "2000": "getrennt im Excel-Template des KWW",
+    "3000": "getrennt im Template eines Bundeslandes",
+    "4000": "nur aggregierte Daten",
+    "9000": "keine aggregierten Daten",
+    "9999": "sonstiges",
+}
+
+NETWORK_STATUS = {  # WP_NetzStatus
     "1000": "bestehend",
     "2000": "in Planung oder genehmigt",
     "3000": "potenziell",
+    "4000": "Gesamtzustand zum Betrachtungszeitpunkt",
 }
 
 TRANSPORT_MEDIUM = {  # WP_Transportmedium
@@ -53,60 +75,6 @@ TRANSPORT_MEDIUM = {  # WP_Transportmedium
     "9999": "sonstiges",
 }
 
-ENERGY_CARRIER = {  # WP_Energietraeger
-    "1100": "Kohle",
-    "11001": "Braunkohle",
-    "11002": "Steinkohle",
-    "1200": "Fossiles Gas (OK)",
-    "12001": "Erdgas",
-    "12002": "Flüssiggas",
-    "12003": "Grubengas",
-    "1300": "Mineralölprodukte (OK)",
-    "13001": "Heizöl",
-    "13002": "Dieselkraftstoff",
-    "2000": "Abfall (OK)",
-    "20001": "nicht biogener Abfall",
-    "20002": "biogener Abfall",
-    "3100": "Biomasse (OK)",
-    "31001": "feste Biomasse (ohne Altholz)",
-    "31002": "Altholz",
-    "31003": "flüssige Biomasse",
-    "3200": "gasförmige Biomasse (OK)",
-    "32001": "Biogas",
-    "32002": "Biomethan",
-    "32003": "Klärgas",
-    "32004": "Deponiegas",
-    "4000": "Wasserstoff (OK)",
-    "40001": "grüner Wasserstoff",
-    "40002": "blauer Wasserstoff",
-    "40003": "orangener Wasserstoff",
-    "40004": "türkiser Wasserstoff",
-    "5000": "Wasserstoffderivate",
-    "50001": "synthetisches Methan",
-    "6000": "Strom (OK)",
-    "60001": "Strom Wärmepumpe",
-    "60002": "Strom Direktheizung",
-    "7100": "Solarthermie (OK)",
-    "71001": "Solarthermie Dachflächen",
-    "71002": "Solarthermie Freiflächen",
-    "7200": "Geothermie (OK)",
-    "72001": "Oberflächennahe Geothermie",
-    "72002": "Tiefe Geothermie",
-    "7300": "Umweltwärme (OK)",
-    "73001": "Grundwasser",
-    "73002": "Oberflächengewässer",
-    "73003": "Grubenwasser",
-    "73004": "Umgebungsluft",
-    "73005": "Abwasser",
-    "8000": "Unvermeidbare Abwärme (OK)",
-    "80001": "Abwärme < 60 °C",
-    "80002": "Abwärme 60 bis 110 °C",
-    "80003": "Abwärme ab 110 °C",
-    "9990": "Sonstige (OK)",
-    "99901": "Sonstige fossile Brennstoffe",
-    "99902": "Sonstige erneuerbare Energien",
-}
-
 SUPPLY_TYPE = {  # WP_WaermeversorgungsgebietTyp
     "1000": "Wärmenetzgebiet",
     "10001": "Wärmenetzverdichtungsgebiet",
@@ -114,9 +82,11 @@ SUPPLY_TYPE = {  # WP_WaermeversorgungsgebietTyp
     "10003": "Wärmenetzneubaugebiet",
     "2000": "Wasserstoffnetzgebiet",
     "3000": "Gebiet der dezentralen Wärmeversorgung",
+    "30001": "Dezentrale Versorgung im Siedlungsbereich",
+    "30002": "Dezentrale Versorgung in Streulage",
     "4000": "Prüfgebiet",
     "40001": "Prüfgebiet Wärmenetz",
-    "40002": "Prüfgebiet Wasserstoffnetzgebiet",
+    "40002": "Prüfgebiet Wasserstoffnetz",
     "40003": "Prüfgebiet grünes Methan",
 }
 
@@ -125,7 +95,7 @@ SUITABILITY = {  # WP_Eignungsstufe
     "2000": "wahrscheinlich geeignet",
     "3000": "wahrscheinlich ungeeignet",
     "4000": "sehr wahrscheinlich ungeeignet",
-    "5000": "trifft nicht zu",
+    "5000": "keine Aussage möglich",
 }
 
 INTERIM_YEAR = {  # WP_Stuetzjahr
@@ -151,54 +121,49 @@ BUILDING_TYPE = {  # WP_GebaeudeTyp
     "20007": "Sporteinrichtungen",
     "20008": "Schwimmbäder",
     "20009": "Lagergebäude",
-    "20010": "Industrie",
-    "9999": "unbekannt",
+    "20010": "Industrie und Gewerbe",
+    "9998": "unbekannt",
 }
 
-CONSTRUCTION_PERIOD = {  # WP_Baualtersklasse
-    "1000": "bis 1949 (OK)",
-    "10001": "vor 1919",
-    "10002": "1919 - 1949",
-    "2000": "1950 - 1969 (OK)",
-    "20001": "1950 - 1959",
-    "20002": "1960 - 1969",
-    "3000": "1970 - 1989 (OK)",
-    "30001": "1970 - 1979",
-    "30002": "1980 - 1989",
-    "4000": "1990 - 2015 (OK)",
-    "40001": "1990 - 1999",
-    "40002": "2000 - 2009",
-    "40003": "2010 - 2015",
-    "5000": "ab 2016",
-    "9999": "unbekannt",
+CONSTRUCTION_PERIOD = {  # WP_BaualtersklasseJZ
+    "1100": "vor 1919",
+    "2100": "1919 - 1949",
+    "3100": "1950 - 1959",
+    "3200": "1960 - 1969",
+    "3300": "1970 - 1979",
+    "3400": "1980 - 1989",
+    "3500": "1990 - 1999",
+    "4100": "2000 - 2009",
+    "4200": "2010 - 2015",
+    "4300": "ab 2016",
+    "9998": "unbekannt",
 }
 
 #: Lower bounds of the suitability stages 1000, 2000 and 3000 (below the last: 4000)
 SUITABILITY_STAGES = ("1000", "2000", "3000", "4000")
 
-#: WP_Eignungsstufe 5000 "Keine Aussage notwendig oder möglich (entweder vereinfachtes
-#: Verfahren durchgeführt oder Versorgungsart Prüfgebiet)": the supply types and
-#: procedures after which every suitability stage is 5000
+#: WP_Eignungsstufe 5000 "Keine Aussage möglich (für versorgungsart = 4000)":
+#: the supply types, Prüfgebiet and its subtypes, whose every suitability stage is 5000
 NO_STATEMENT = "5000"
-NO_STATEMENT_SUPPLY_TYPES = frozenset({"4000", "40001", "40002", "40003"})  # Prüfgebiet
-NO_STATEMENT_PROCEDURES = frozenset({"3000"})                                # Vereinfachtes Verfahren
+NO_STATEMENT_SUPPLY_TYPES = frozenset({"4000", "40001", "40002", "40003"})
 
 CODE_LISTS = {
     "WP_VerfahrenArt": PROCEDURE,
     "WP_GesetzlicheGrundlage": LEGAL_BASIS,
-    "WP_Status": NETWORK_STATUS,
+    "WP_PlanStatus": PLAN_STATUS,
+    "WP_ReportingDaten": REPORTING,
+    "WP_NetzStatus": NETWORK_STATUS,
     "WP_Transportmedium": TRANSPORT_MEDIUM,
-    "WP_Energietraeger": ENERGY_CARRIER,
     "WP_WaermeversorgungsgebietTyp": SUPPLY_TYPE,
     "WP_Eignungsstufe": SUITABILITY,
     "WP_Stuetzjahr": INTERIM_YEAR,
     "WP_GebaeudeTyp": BUILDING_TYPE,
-    "WP_Baualtersklasse": CONSTRUCTION_PERIOD,
+    "WP_BaualtersklasseJZ": CONSTRUCTION_PERIOD,
 }
 
 
 def check_code(code_list: str, code) -> str:
-    """``code`` as string if it is in the code list, else ValueError (no fallback to 9999)."""
+    """``code`` as string if it is in the code list, else ValueError (no fallback to "unknown")."""
     codes = CODE_LISTS[code_list]
     code = str(code)
     if code not in codes:
@@ -210,7 +175,7 @@ def check_code(code_list: str, code) -> str:
 # Building type and construction period of a building (E14, E15)
 # ------------------------------------------------------------------
 
-UNKNOWN = "9999"  # WP_GebaeudeTyp and WP_Baualtersklasse: "unbekannt"
+UNKNOWN = "9998"  # WP_GebaeudeTyp and WP_BaualtersklasseJZ: "unbekannt"
 
 #: ALKIS Gebäudefunktion (AX_Gebaeudefunktion, four digits) -> WP_GebaeudeTyp, by the meaning
 #: of the function; a residential building with another use (Wohngebäude mit Handel …) gets
@@ -221,7 +186,7 @@ FUNCTION_TYPES: dict[str, str] = {
         "1000": "1000 1010 1020 1021 1022 1023 1024 1025 1110 1210 1311 1312 3064 3066",
         "10001": "1221 1223",
         "10004": "1100 3052",
-        "9999": "9998",
+        UNKNOWN: "9998",
         "2000": (
             "1310 1313 2000 2010 2050 2060 2074 2090 2091 2093 2094 2130 2131 2180 2220 2400 2410 "
             "2411 2412 2420 2421 2422 2423 2424 2430 2431 2440 2441 2442 2443 2444 2450 2451 2460 "
@@ -254,13 +219,18 @@ FUNCTION_TYPES: dict[str, str] = {
 #: subtypes 10001-10004 count dwellings, so only the main category is verifiable.
 BUILDING_TYPE_CODES = {"EFH": "1000", "RH": "1000", "MFH": "1000", "GMFH": "1000", "NWG": "2000"}
 
-#: The main categories of WP_Baualtersklasse: code -> (first year, last year), None = open
+#: WP_BaualtersklasseJZ: code -> (first year, last year), None = open
 PERIOD_YEARS = {
-    "1000": (None, 1949),
-    "2000": (1950, 1969),
-    "3000": (1970, 1989),
-    "4000": (1990, 2015),
-    "5000": (2016, None),
+    "1100": (None, 1918),
+    "2100": (1919, 1949),
+    "3100": (1950, 1959),
+    "3200": (1960, 1969),
+    "3300": (1970, 1979),
+    "3400": (1980, 1989),
+    "3500": (1990, 1999),
+    "4100": (2000, 2009),
+    "4200": (2010, 2015),
+    "4300": (2016, None),
 }
 
 #: LANUV Baualtersklasse (the year after the type in GEBAEUDETY, F|Heat's age) -> its years
@@ -282,9 +252,9 @@ AGE_CLASS_YEARS = {
 
 
 def construction_period(first: Optional[int], last: Optional[int]) -> str:
-    """The main category of WP_Baualtersklasse that holds most of the years ``first`` to ``last``.
+    """The WP_BaualtersklasseJZ that holds most of the years ``first`` to ``last``.
 
-    None is an open end. A class that spans two categories gets the one with
+    None is an open end. A class that spans several periods gets the one with
     the larger part of its years (E15); an even split is unknown.
     """
     def span(start, end):
@@ -300,7 +270,7 @@ def construction_period(first: Optional[int], last: Optional[int]) -> str:
     return codes[0] if best > 0 and len(codes) == 1 else UNKNOWN
 
 
-#: LANUV age class -> main category of WP_Baualtersklasse
+#: LANUV age class -> WP_BaualtersklasseJZ
 AGE_PERIODS = {label: construction_period(*years) for label, years in AGE_CLASS_YEARS.items()}
 
 
@@ -314,7 +284,6 @@ MUNICIPALITY = "WP_Gemeinde"
 AREA = "WP_Bereich"
 HEAT_LINE = "WP_Waermelinie"
 HEAT_NETWORK = "WP_Waermenetz"
-FINAL_ENERGY = "WP_EndenergieEnergietraeger"
 SUPPLY_AREA_TARGET = "WP_WaermeversorgungsgebietZieljahr"
 SUPPLY_AREA_INTERIM = "WP_WaermeversorgungsgebietStuetzjahr"
 BUILDING_BLOCK = "WP_GebaeudeBaublock"
@@ -344,12 +313,11 @@ class Attribute:
     - ``"rule"``: a value F|Heat derives, the function ``name`` in ``mappers.RULES``
     - ``"nested"``: a value of the data type ``name``, filled from its own table
     - ``"geometry"``: the geometry of the feature
-    - ``"reference"``: set by the builder: ``"plan"``, ``"area"`` or ``"areas"``
+    - ``"reference"``: set by the builder: ``"plan"`` or ``"area"``
 
     A measure carries the F|Heat ``unit``, the XWaermeplan unit ``uom`` and
     the ``factor`` between them; a code its ``code_list`` (checked in
-    :class:`XWPExportConfig` and by xplan-tools, which reports a wrong code as
-    a finding); ``cast`` turns a value into the type the schema asks for.
+    :class:`XWPExportConfig` and by the XSD); ``cast`` turns a value into the type the schema asks for.
     """
 
     source: str
@@ -382,18 +350,21 @@ _METRE = {"unit": "m", "uom": "m"}
 _GEOMETRY = Attribute("geometry")
 _IN_AREA = Attribute("reference", "area")
 
-#: class or data type -> attribute -> where it comes from. Exactly what the export writes.
+#: class or data type -> attribute -> where it comes from. Exactly what the export
+#: writes, in the order the XSD demands.
 CLASSES: dict[str, dict[str, Attribute]] = {
     PLAN: {
         "name": Attribute("config", "plan_name"),
         "planungsverantwortlicheStelle": Attribute("nested", MUNICIPALITY),
-        "verfahrensart": Attribute("config", "procedure", code_list="WP_VerfahrenArt"),
         "gesetzlicheGrundlage": Attribute("config", "legal_basis", code_list="WP_GesetzlicheGrundlage"),
+        "verfahrensart": Attribute("config", "procedure", code_list="WP_VerfahrenArt"),
+        "planstatus": Attribute("config", "plan_status", code_list="WP_PlanStatus"),
+        "reporting": Attribute("config", "reporting", code_list="WP_ReportingDaten"),
         "zieljahr": Attribute("config", "target_year", cast=str),
         "basisJahrDatenerfassung": Attribute("config", "base_year", cast=str),
         "beschlussDatum": Attribute("config", "decision_date"),
         "raeumlicherGeltungsbereich": _GEOMETRY,
-        "bereich": Attribute("reference", "areas"),
+        "bereich": Attribute("reference", "area"),
     },
     MUNICIPALITY: {
         "name": Attribute("config", "municipality_name"),
@@ -406,53 +377,48 @@ CLASSES: dict[str, dict[str, Attribute]] = {
         "gehoertZuPlan": Attribute("reference", "plan"),
     },
     HEAT_LINE: {
+        "gehoertZuBereich": _IN_AREA,
         "position": _GEOMETRY,
         "waermeMenge": Attribute("column", cols.HEAT_DEMAND, **_HEAT),
         "waermelinienDichte": Attribute("column", cols.HEAT_LINE_DENSITY, unit="kWh/(a·m)", uom="MWh/(m*a)",
                                         factor=1e-3),
         "laenge": Attribute("column", cols.LENGTH, **_METRE),
-        "gehoertZuBereich": _IN_AREA,
     },
     HEAT_NETWORK: {
+        "gehoertZuBereich": _IN_AREA,
         "position": _GEOMETRY,
         "netzID": Attribute("network", "key"),
         "name": Attribute("network", "name"),
+        "status": Attribute("config", "network_status", code_list="WP_NetzStatus"),
         "betreiber": Attribute("network", "operator"),
         "medium": Attribute("config", "network_medium", code_list="WP_Transportmedium"),
-        "laenge": Attribute("summary", cols.TOTAL_ROUTE_LENGTH, **_METRE),
+        "laenge": Attribute("summary", cols.TOTAL_NETWORK_LENGTH, **_METRE),
         "anzahlGebaeudeAnschluss": Attribute("summary", cols.TOTAL_BUILDINGS, cast=int),
-        "status": Attribute("config", "network_status", code_list="WP_Status"),
         "temperatur": Attribute("summary", cols.SUPPLY_TEMPERATURE, unit="°C", uom="°C"),
-        "eeNachEnergietraeger": Attribute("nested", FINAL_ENERGY),
-        "gehoertZuBereich": _IN_AREA,
-    },
-    FINAL_ENERGY: {
-        "energietraeger": Attribute("config", "source_energy_carrier", code_list="WP_Energietraeger"),
-        "endenergie": Attribute("rule", "heat_fed_in", unit="MWh/a", uom="MWh/a"),
     },
     SUPPLY_AREA_TARGET: {
+        "gehoertZuBereich": _IN_AREA,
         "position": _GEOMETRY,
         "versorgungsart": Attribute("config", "supply_type", code_list="WP_WaermeversorgungsgebietTyp"),
         "waermeMenge": Attribute("column", cols.HEAT_DEMAND, **_HEAT),
         "eignungDezentraleVersorgung": Attribute("rule", "no_statement", code_list="WP_Eignungsstufe"),
         "eignungWaermenetz": Attribute("rule", "suitability", code_list="WP_Eignungsstufe"),
         "eignungWasserstoffnetz": Attribute("rule", "no_statement", code_list="WP_Eignungsstufe"),
-        "gehoertZuBereich": _IN_AREA,
     },
     SUPPLY_AREA_INTERIM: {
+        "gehoertZuBereich": _IN_AREA,
         "position": _GEOMETRY,
         "versorgungsart": Attribute("config", "supply_type", code_list="WP_WaermeversorgungsgebietTyp"),
         "waermeMenge": Attribute("column", cols.HEAT_DEMAND, **_HEAT),
         "stuetzjahr": Attribute("rule", "interim_year", code_list="WP_Stuetzjahr"),
-        "gehoertZuBereich": _IN_AREA,
     },
     BUILDING_BLOCK: {
+        "gehoertZuBereich": _IN_AREA,
         "position": _GEOMETRY,
         "baublockId": Attribute("rule", "block_id"),
         "gebaeudetyp": Attribute("rule", "building_type", code_list="WP_GebaeudeTyp"),
-        "ueberwiegendBaujahr": Attribute("rule", "construction_period", code_list="WP_Baualtersklasse"),
+        "ueberwiegendBaujahrJZ": Attribute("rule", "construction_period", code_list="WP_BaualtersklasseJZ"),
         "nutzflaeche": Attribute("column", cols.FLOOR_AREA, unit="m²", uom="ha", factor=1e-4),
-        "gehoertZuBereich": _IN_AREA,
     },
 }
 
@@ -465,12 +431,28 @@ CONFIG_CODE_LISTS = {
 }
 
 
+# Conformity conditions of the standard (Konsistenzbedingungen.pdf of 8.12.2026)
+# that the XSD does not enforce. Those on WP_Plan are checked in XWPExportConfig.
+
+REGULAR = "1000"   # WP_VerfahrenArt, Regelverfahren
+EXISTING = "1000"  # WP_NetzStatus
+#: WP_PlanStatus after which beschlussDatum is mandatory (WP_Plan 8)
+DECIDED = frozenset({"5000", "6000", "7000"})
+#: verfahrensart -> the gesetzlicheGrundlage it allows (WP_Plan 2 and 3); any for the others
+PROCEDURE_LEGAL_BASIS = {
+    "4000": frozenset({"2000"}),
+    "5100": frozenset({"2000"}),
+    "5200": frozenset({"2000"}),
+    "9000": frozenset({"3000", "4000", "9999"}),
+}
+#: Codes that announce content F|Heat does not write: only the suitability check
+#: (planstatus 2000), aggregated data (reporting 1000) or nothing but those (4000)
+NOT_WRITTEN = {"plan_status": frozenset({"2000"}), "reporting": frozenset({"1000", "4000"})}
+
+
 @dataclass(frozen=True)
 class Condition:
-    """A conformity condition of the schema documentation that the XSD does not enforce.
-
-    ``attributes`` of ``class_name`` are mandatory where ``applies(config, properties)`` holds.
-    """
+    """``attributes`` of ``class_name`` are mandatory where ``applies(config, properties)`` holds."""
 
     class_name: str
     attributes: tuple[str, ...]
@@ -478,13 +460,10 @@ class Condition:
     applies: Callable[[Any, dict], bool]
 
 
-SMALL_HEAT_PLANNING = "2000"  # WP_VerfahrenArt
-EXISTING = "1000"             # WP_Status
-
 CONFORMITY = (
     Condition(SUPPLY_AREA_TARGET, ("eignungDezentraleVersorgung", "eignungWaermenetz", "eignungWasserstoffnetz"),
-              "only optional in the small heat planning (verfahrensart 2000)",
-              lambda config, properties: config.procedure != SMALL_HEAT_PLANNING),
+              "mandatory in the Regelverfahren (verfahrensart 1000)",
+              lambda config, properties: config.procedure == REGULAR),
     Condition(HEAT_NETWORK, ("medium", "temperatur"), "mandatory for existing networks (status 1000)",
               lambda config, properties: properties.get("status") == EXISTING),
 )

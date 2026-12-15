@@ -1,17 +1,16 @@
-"""Beispiel: Ergebnis Burgsteinfurt als XWärmeplan 0.9.6.
+"""Beispiel: Ergebnis Burgsteinfurt als XWärmeplan 1.0.
 
 Ablauf:
     1. Analyse des Stadtteils (download, adjust, status) wie in burgsteinfurt.py
     2. Netzplanung im Planungsgebiet mit Wärmequelle (network, results)
-    3. XWärmeplan schreiben: waermeplan.gml (gegen die XSD prüfbar), dazu der
+    3. XWärmeplan schreiben: waermeplan.gml (gegen die XSD geprüft), dazu der
        Prüfbericht waermeplan_pruefbericht.json
 
-Ohne Beschlussdatum (Entwurf) stattdessen mode="fragment", wenn bekannt mit der
-UUID des Wärmeplans der Gemeinde (plan_id=...): Dann entstehen nur Bereich und
-Fachobjekte zum Einfügen in deren Plan.
+Nur Bereich und Fachobjekte zum Einfügen in den Wärmeplan der Gemeinde schreibt
+mode="fragment", wenn bekannt mit dessen UUID (plan_id=...).
 
 Voraussetzungen:
-    - Python 3.13, System-GDAL und pip install -e ".[nrw,xwp]"  (siehe README)
+    - pip install -e ".[nrw,xwp]"
     - Internetverbindung (NRW WFS / ZIP-Download)
 
 Die Plan-Metadaten unten sind Beispielwerte, keine Angaben der Stadt Steinfurt.
@@ -36,6 +35,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s  %(message)s")
 
 HERE = Path(__file__).parent
 AREA_PATH = HERE / "planungsgebiet.gpkg"
+XSD_DIR = HERE.parent / "tests" / "fixtures" / "xwp" / "xsd-1.0"
 OUTPUT_DIR = HERE / "output_burgsteinfurt_xwp"
 SOURCE_LATLON = (52.1592, 7.3268)  # (lat, lon) WGS84 — Einspeisepunkt
 
@@ -60,11 +60,14 @@ xwp = XWPExportConfig(
     municipality_name="Steinfurt",
     municipality_key=adapter.municipality_key,   # 05566084 → Regionalschlüssel 055660084084
     base_year=config.year,
+    plan_status="5000",                          # beschlossen
+    reporting="9000",                            # keine aggregierten Daten
     decision_date=datetime.date(2026, 6, 30),
 )
 report = export_xwaermeplan(
     orch.state, xwp,
     OUTPUT_DIR / "waermeplan.gml",
+    schema_dir=XSD_DIR,
     networks=[NetworkResult(orch.state, name="Netz Zentrum")],
     boundary=adapter.provide_boundary(),
 )

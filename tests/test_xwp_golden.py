@@ -7,7 +7,7 @@ heat source, then the export. The key figures are compared with
 ``golden_burgsteinfurt.json`` so a change of the mapping shows up in review.
 After an intended change regenerate the file with
 
-    FHEAT_UPDATE_GOLDEN=1 python -m pytest -m xwp tests/test_xwp_golden.py
+    FHEAT_UPDATE_GOLDEN=1 python -m pytest tests/test_xwp_golden.py
 
 and check the diff.
 """
@@ -16,22 +16,23 @@ from __future__ import annotations
 import datetime
 import json
 import os
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import geopandas as gpd
 import pytest
-from shapely.geometry import Point
+from shapely.geometry import Point, Polygon
 
-pytest.importorskip("xplan_tools")
-pytestmark = pytest.mark.xwp
+etree = pytest.importorskip("lxml.etree")
 
-from fheat_core.export.xwp import NetworkResult, XWPExportConfig, export_xwaermeplan  # noqa: E402
+from fheat_core.export.xwp import NetworkResult, XWPExportConfig, export_xwaermeplan, mapping  # noqa: E402
+from fheat_core.selection import in_planning_area  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "xwp"
 EXCERPT = FIXTURES / "burgsteinfurt_auszug.gpkg"
 GOLDEN = FIXTURES / "golden_burgsteinfurt.json"
-XSD = FIXTURES / "xsd-0.9.6"
+XSD = FIXTURES / "xsd-1.0"
+GML = "{http://www.opengis.net/gml/3.2}"
 SOURCE_LONLAT = (7.3268, 52.1592)  # heat source of examples/burgsteinfurt.py
 
 
@@ -75,7 +76,8 @@ def export(tmp_path_factory):
     state = burgsteinfurt_state(tmp)
     config = XWPExportConfig(
         plan_name="Wärmeplan Burgsteinfurt (Test)", municipality_name="Steinfurt",
-        municipality_key="05566084", base_year=2022, decision_date=datetime.date(2026, 6, 30),
+        municipality_key="05566084", base_year=2022,
+        plan_status="5000", reporting="9000", decision_date=datetime.date(2026, 6, 30),
     )
     report = export_xwaermeplan(state, config, tmp / "plan.gml",
                                 networks=[NetworkResult(state, name="Netz Zentrum")], schema_dir=XSD)
@@ -85,33 +87,32 @@ def export(tmp_path_factory):
 def key_figures(report) -> dict:
     """What a change of the mapping should make visible: counts, sums, the network, the building blocks,
     findings and notes."""
-    from shapely import wkt
-    from xplan_tools.interface import Datasource
-
-    collection = Datasource(str(report.file)).repo().get_all()
+    ns = f"{{{mapping.NAMESPACE}}}"
+    root = etree.parse(str(report.file)).getroot()
     sums = defaultdict(float)
-    for feature in collection.get_features():
+    for feature in root.iterfind("./*/*"):
         for prop in ("waermeMenge", "laenge", "nutzflaeche"):
-            value = getattr(feature, prop, None)
+            value = feature.findtext(f"{ns}{prop}")
             if value is not None:
-                sums[f"{feature.get_name()}.{prop}"] += value.value
-    [netz] = [f for f in collection.get_features() if f.get_name() == "WP_Waermenetz"]
-    suitability = defaultdict(int)
-    for feature in collection.get_features():
-        if feature.get_name() == "WP_WaermeversorgungsgebietZieljahr" and feature.eignungWaermenetz is not None:
-            suitability[str(feature.eignungWaermenetz)] += 1
-    blocks = {"gebaeudetyp": defaultdict(int), "ueberwiegendBaujahr": defaultdict(int)}
-    for feature in collection.get_features():
-        if feature.get_name() == "WP_GebaeudeBaublock":
-            for prop, counts in blocks.items():
-                counts[str(getattr(feature, prop))] += 1
+                sums[f"{etree.QName(feature).localname}.{prop}"] += float(value)
+    [netz] = root.iter(f"{ns}WP_Waermenetz")
+
+    def ring_area(ring):
+        numbers = [float(v) for v in ring.findtext(f"{GML}LinearRing/{GML}posList").split()]
+        return Polygon(list(zip(numbers[::2], numbers[1::2]))).area
+
+    area = (sum(map(ring_area, netz.iter(f"{GML}exterior"))) - sum(map(ring_area, netz.iter(f"{GML}interior"))))
+
+    def codes(class_name, prop):
+        return dict(sorted(Counter(e.text for e in root.iterfind(f"./*/{ns}{class_name}/{ns}{prop}")).items()))
+
     return {
         "counts": dict(sorted(report.counts.items())),
         "sums": {k: round(v, 1) for k, v in sorted(sums.items())},
-        "network": {"anzahlGebaeudeAnschluss": netz.anzahlGebaeudeAnschluss, "temperatur": netz.temperatur.value,
-                    "flaeche_ha": round(wkt.loads(netz.position.wkt).area / 10_000, 1)},
-        "eignungWaermenetz": dict(sorted(suitability.items())),
-        "baublock": {prop: dict(sorted(counts.items())) for prop, counts in blocks.items()},
+        "network": {"anzahlGebaeudeAnschluss": int(netz.findtext(f"{ns}anzahlGebaeudeAnschluss")),
+                    "temperatur": float(netz.findtext(f"{ns}temperatur")), "flaeche_ha": round(area / 10_000, 1)},
+        "eignungWaermenetz": codes("WP_WaermeversorgungsgebietZieljahr", "eignungWaermenetz"),
+        "baublock": {prop: codes("WP_GebaeudeBaublock", prop) for prop in ("gebaeudetyp", "ueberwiegendBaujahrJZ")},
         "issues": sorted(f"{i.level}: {i.feature or ''} {i.message}".strip() for i in report.issues),
         "notes": report.notes,
     }
@@ -135,13 +136,14 @@ def test_example_agrees_with_the_pipeline(export):
     state, report = export
     figures = key_figures(report)
     summary = state.result_summary
-    assert figures["sums"]["WP_Waermenetz.laenge"] == round(summary["total_route_length_m"], 1)
+    assert figures["sums"]["WP_Waermenetz.laenge"] == round(summary["total_network_length_m"], 1)
     assert figures["network"]["anzahlGebaeudeAnschluss"] == summary["total_buildings"]
-    assert figures["sums"]["WP_WaermeversorgungsgebietZieljahr.waermeMenge"] == pytest.approx(
-        state.polygons_gdf["heat_demand"].sum() / 1000, abs=0.1)
-    # every heated building lies inside the plan boundary, the parcels, so each one is a block
     buildings = state.buildings_gdf
+    assert figures["counts"]["WP_WaermeversorgungsgebietZieljahr"] == 1  # the planning area
+    assert figures["sums"]["WP_WaermeversorgungsgebietZieljahr.waermeMenge"] == pytest.approx(
+        buildings.loc[in_planning_area(buildings, state.planning_area_gdf), "heat_demand"].sum() / 1000, abs=0.1)
+    # every heated building lies inside the plan boundary, the parcels
     assert buildings.representative_point().within(state.parcels_gdf.union_all()).all()
-    assert figures["counts"]["WP_GebaeudeBaublock"] == len(buildings)
+    assert figures["counts"]["WP_GebaeudeBaublock"] == buildings["block_id"].nunique() + buildings["block_id"].isna().sum()
     assert figures["sums"]["WP_GebaeudeBaublock.nutzflaeche"] == pytest.approx(
         buildings["floor_area"].sum() / 10_000, abs=0.1)
