@@ -18,7 +18,7 @@ Seit 10.12.2026 gilt XWärmeplan 1.0. xplan-tools 1.26 und der Nachfolger `xmas-
 5. **Netzlänge mit Hausanschlüssen.** Der Standard verlangt die „Gesamtlänge des Netzes“; der technische Plan sah die Trasse vor.
 6. **Kein `eeNachEnergietraeger`.** Die Option `source_energy_carrier` schrieb die eingespeiste Wärme als Endenergie. Endenergie ist der eingesetzte Energieträger, den F|Heat nicht berechnet.
 7. **Versorgungsgebiete sind die eingezeichneten Planungsgebiete** (`planning_area_gdf`), nicht die Eignungspolygone. Nach WPG § 3 fasst die planungsverantwortliche Stelle ein beplantes Teilgebiet zusammen; die Eignungspolygone sind ein Rechenergebnis, ihre Zahl hängt vom Puffer ab (Burgsteinfurt: 686 bei 0,5 m).
-8. **Ein Baublock sind die beheizten Gebäude mit derselben `block_id`** (NRW: `Block_ID` des LANUV), nicht mehr jedes Gebäude für sich (ADR 0004 Nr. 5). Gebäudetyp und Baujahr sind die überwiegenden nach der Zahl der Gebäude. Ein Gebäude ohne Kennung bleibt ein eigener Baublock.
+8. **Ein Baublock sind die beheizten Gebäude mit derselben `block_id`** (NRW: `Block_ID` des LANUV), nicht mehr jedes Gebäude für sich (ADR 0004 Nr. 5). Gebäudetyp und Baujahr sind die überwiegenden nach der Zahl der Gebäude. Ein Gebäude ohne Kennung bleibt ein eigener Baublock; der Gemeindename, den das LANUV als Sammelkennung einträgt, gilt als keine Kennung.
 
 ## Folgen
 

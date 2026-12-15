@@ -410,6 +410,13 @@ class TestProcessBuildingsNonAlkis:
         expected = (out[cols.HEAT_DEMAND] / 1600).tolist()
         assert out[cols.THERMAL_POWER].tolist() == pytest.approx(expected)
 
+    def test_the_municipality_name_is_no_block_id(self):
+        raw = self._bld()
+        raw["Block_ID"] = (["u1m0w7vp6zby", "Bad Oeynhausen", None] * len(raw))[: len(raw)]
+        raw["RW_WW"] = 1000.0
+        out = process_buildings(raw, self._empty_parcels(), pd.DataFrame(), pd.DataFrame(), "RW_WW")
+        assert out["block_id"].dropna().tolist() == ["u1m0w7vp6zby"]
+
     def test_all_zero_heat_raises(self):
         bld = gpd.GeoDataFrame(
             {

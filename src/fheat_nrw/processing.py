@@ -79,6 +79,8 @@ def process_buildings(
     if DATA_SOURCE not in bld.columns:
         bld[DATA_SOURCE] = SOURCE_DATASET
     bld[DATA_SOURCE] = bld[DATA_SOURCE].fillna(SOURCE_DATASET)
+    if "Block_ID" in bld.columns:
+        bld["Block_ID"] = real_block_ids(bld["Block_ID"])
 
     has_alkis = "citygml_fu" in bld.columns
 
@@ -107,6 +109,17 @@ def process_buildings(
     bld["Anschluss"] = 1
     bld = _rename_to_schema(bld, heat_col)
     return bld
+
+
+def real_block_ids(ids: pd.Series) -> pd.Series:
+    """Block ids without the collective id of a municipality (missing instead).
+
+    LANUV gives the buildings outside every building block the name of the
+    municipality ("Steinfurt") as id; a real id is a code with digits
+    ("u1m0w7vp6zby").
+    """
+    ids = ids.astype("string")
+    return ids.where(ids.str.contains(r"\d", na=False))
 
 
 # ------------------------------------------------------------------

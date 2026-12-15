@@ -1,7 +1,7 @@
 {
   "counts": {
     "WP_Bereich": 1,
-    "WP_GebaeudeBaublock": 62,
+    "WP_GebaeudeBaublock": 75,
     "WP_Plan": 1,
     "WP_Waermelinie": 122,
     "WP_Waermenetz": 1,
@@ -24,12 +24,12 @@
   },
   "baublock": {
     "gebaeudetyp": {
-      "1000": 50,
+      "1000": 59,
       "10004": 2,
-      "2000": 6,
+      "2000": 8,
       "20006": 1,
-      "20009": 2,
-      "20010": 1
+      "20009": 3,
+      "20010": 2
     },
     "ueberwiegendBaujahrJZ": {
       "2100": 15,
@@ -37,14 +37,14 @@
       "3200": 3,
       "3300": 2,
       "3500": 7,
-      "4100": 11,
-      "4300": 10
+      "4100": 12,
+      "4300": 22
     }
   },
   "issues": [],
   "notes": [
     "plan boundary: the union of the parcels (no boundary passed)",
     "heat lines cut at the plan boundary: 3; 82.7 MWh/a of their heat demand lies outside and is not exported",
-    "building blocks of a single building: 7; whether to publish them is the municipality's decision (data protection)"
+    "building blocks of a single building: 21; whether to publish them is the municipality's decision (data protection)"
   ]
 }
