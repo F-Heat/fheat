@@ -268,7 +268,7 @@ pip install -e ".[full,dev]"  # everything + pytest, for development
 pip install -e ".[solver]" # + expert network mode (fheat_solver: Pyomo, HiGHS, SCIP)
 pip install -e ".[pcst]"      # + PCST network mode (pcst_fast)
 pip install -e ".[excel,plots]" # + Excel export and load profile charts of the results
-pip install -e ".[xwp]"       # + XWärmeplan export (xplan-tools; Python 3.13 and system GDAL, see below)
+pip install -e ".[xwp]"       # + XWärmeplan export (lxml)
 pip install -e ".[dwd]"       # + DWD temperature year at the planning area (wetterdienst; Python >= 3.11)
 ```
 
@@ -409,13 +409,12 @@ F|Heat has two outputs side by side; use one, the other or both:
   (`output_format="gml"`) is plain OGR-GML of the F|Heat layers, not
   XWärmeplan.
 - **XWärmeplan output**, `export_xwaermeplan()`: only classes and attributes
-  of the German standard XWärmeplan 0.9.6, each one backed by the XSD or the
-  feature catalogue, written through
-  [xplan-tools](https://pypi.org/project/xplan-tools/), the library of the
-  XLeitstelle. It holds the heat line density as `WP_Waermelinie`, each
-  calculated network as `WP_Waermenetz`, the suitability polygons as supply
-  areas, each heated building as a `WP_GebaeudeBaublock`, plus `WP_Plan` and
-  `WP_Bereich`. Streets, parcels, pipes, the heat source and every value
+  of the German standard XWärmeplan 1.0, each one backed by the XSD or the
+  feature catalogue. It holds the heat line density as `WP_Waermelinie`, each
+  calculated network as `WP_Waermenetz`, each polygon of
+  `state.planning_area_gdf` as a supply area, the heated buildings of each
+  `block_id` as a `WP_GebaeudeBaublock`, plus `WP_Plan` and
+  `WP_Bereich`. Suitability polygons, streets, parcels, pipes, the heat source and every value
   without an XWärmeplan attribute stay in the F|Heat output. The file is
   written only when the checks below find nothing.
 
@@ -430,56 +429,40 @@ config = XWPExportConfig(
     municipality_name="Steinfurt",
     municipality_key="05566084",          # AGS; the Regionalschlüssel is derived
     base_year=2022,
+    plan_status="5000",                   # beschlossen
+    reporting="9000",                     # no aggregated data
     decision_date=datetime.date(2026, 6, 30),
 )
-report = export_xwaermeplan(orch.state, config, "output/waermeplan.gml")
+report = export_xwaermeplan(orch.state, config, "output/waermeplan.gml", schema_dir="xsd-1.0")
 print(report.ok, report.counts, report.issues)
 ```
 
-A draft without a council decision uses `mode="fragment"`: it writes the area
-and the map features for merging into the municipality's plan, whose UUID goes
-in `plan_id=` (optional; without it the area refers to an id derived from the
-Regionalschlüssel, named in `report.notes`). xplan-tools cannot read a fragment
-on its own, because its area points to a plan outside the file.
+`mode="fragment"` writes only the area and the map features for merging into
+the municipality's plan, whose UUID goes in `plan_id=` (optional; without it
+the area refers to an id derived from the Regionalschlüssel, named in
+`report.notes`).
 `networks=[NetworkResult(state, name=...), ...]` exports several networks.
 
-The report collects every finding of four checks:
+The report collects every finding of three checks:
 
-1. **structure**: xplan-tools validates every feature (mandatory fields, code
-   lists) and the references between them;
-2. **schema**: the GML against the XSD 0.9.6, offline, when `schema_dir=`
-   names a folder with `waermeplan.xsd` and an OASIS XML catalog
-   `catalog.xml` for the imported OGC and W3C schemas (as in
-   [`tests/fixtures/xwp/xsd-0.9.6/`](tests/fixtures/xwp/xsd-0.9.6/)). F|Heat
-   does not ship the XSD, because the repository of the XLeitstelle names no
-   licence; without `schema_dir` a note says the GML was not checked;
-3. **consistency** with the F|Heat result: geometries inside the plan
+1. **consistency** with the F|Heat result: geometries inside the plan
    boundary, heat demand of the heat lines and supply areas, network length,
-   every heated building in exactly one building block;
-4. **conformity**: the conditions of the standard the XSD does not enforce.
+   every heated building of known type or construction period in exactly one
+   building block;
+2. **conformity**: the conditions of the standard the XSD does not enforce;
+3. **schema**, once the others have no finding: the GML against the XSD 1.0,
+   offline. `schema_dir=` names a folder with `waermeplan.xsd` and an OASIS
+   XML catalog `catalog.xml` for the imported OGC and W3C schemas (as in
+   [`tests/fixtures/xwp/xsd-1.0/`](tests/fixtures/xwp/xsd-1.0/)). The package
+   does not contain the XSD, because the repository of the XLeitstelle names
+   no licence.
 
 Only an export without findings writes the file (`report.file`), so a written
 file is verifiably conformant; otherwise `report.issues` holds the findings
 and no file is written. `report.notes` holds hints that do not block, e.g.
-that building blocks are single buildings, whose publication the municipality
-decides (data protection). The export writes GML only: JSON-FG as xplan-tools
-writes it does not validate against the JSON schema of XWärmeplan, and the
-valid form cannot be read by xplan-tools. Mapping, decisions and limits:
+how many building blocks hold a single building, whose publication the municipality
+decides (data protection). The export writes GML only. Mapping, decisions and limits:
 [`docs/xwp_mapping.md`](docs/xwp_mapping.md).
-
-The extra needs **Python 3.13** (xplan-tools 1.26 asks for `>=3.13,<3.14`)
-and the GDAL Python binding, which PyPI has no wheel for; its version has to
-match the GDAL library.
-
-- Linux (as the CI job `xwp`): `apt install gdal-bin libgdal-dev`, then
-  `pip install numpy setuptools wheel`,
-  `pip install --no-build-isolation "gdal==$(gdal-config --version)"` and
-  `pip install -e ".[xwp]"`.
-- Windows: GDAL and its binding from conda-forge, where xplan-tools takes them
-  itself (its pixi environment covers `linux-64` and `win-64`), e.g.
-  `conda create -n fheat-xwp -c conda-forge python=3.13 gdal`,
-  `conda activate fheat-xwp`, then `pip install -e ".[xwp]"`. F|Heat tests
-  the extra on Linux only.
 
 Worked examples are in [`examples/`](examples/): [`burgsteinfurt.py`](examples/burgsteinfurt.py) (NRW adapter, runnable with the bundled planning area `planungsgebiet.gpkg`), [`burgsteinfurt_xwp.py`](examples/burgsteinfurt_xwp.py) (the same area as XWärmeplan) and an introductory notebook [`fheat_einfuehrung.ipynb`](examples/fheat_einfuehrung.ipynb). If you want to add an own area of interest for the analysis you can import it by exporting a polygon with using QGIS.
 
@@ -497,9 +480,7 @@ Tests marked `network` require internet and are skipped unless selected with `-m
 
 Distributed under the **GNU General Public License v3.0 or later** — see [LICENSE](LICENSE).
 
-The optional extra `[xwp]` installs [xplan-tools](https://gitlab.opencode.de/xleitstelle/xplanung/xplan-tools)
-of the XLeitstelle, licensed under the **EUPL-1.2-or-later**. F|Heat neither
-ships nor modifies it. The XSD of XWärmeplan is not shipped either (see
+The package does not contain the XSD of XWärmeplan (see
 [XWärmeplan export](#xwärmeplan-export)).
 
 ## Funding notice

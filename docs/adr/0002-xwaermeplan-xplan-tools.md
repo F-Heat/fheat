@@ -1,6 +1,6 @@
 # ADR 0002: XWärmeplan-Export auf xplan-tools
 
-- Status: angenommen
+- Status: teilweise abgelöst durch [ADR 0005](0005-xwaermeplan-1-0-eigener-writer.md) (15.12.2026)
 - Datum: 20.10.2026
 - Löst ab: [ADR 0001](0001-xwaermeplan.md)
 - Ergänzt durch: [ADR 0003](0003-xwaermeplan-phase0.md), [ADR 0004](0004-xwaermeplan-zwei-ausgaben.md)

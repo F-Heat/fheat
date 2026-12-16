@@ -1,0 +1,188 @@
+{
+  "source": {
+    "repository": "https://gitlab.opencode.de/xleitstelle/xwaermeplan/spezifikation",
+    "file": "objektartenkatalog/XWaermeplan.zip",
+    "git_blob": "715ea8f6c96c4abb4fcaea59d58a570cbcbb01ad",
+    "packages": [
+      "WP_Basisobjekte",
+      "WP_Raumobjekte",
+      "WP_Reporting"
+    ]
+  },
+  "units": {
+    "WP_BaujahrAngaben": {
+      "anteil": "%"
+    },
+    "WP_Bedarfsreduktion": {
+      "reduktion": "MWh/a",
+      "reduktionRelativ": "%"
+    },
+    "WP_BedarfsreduktionGesamt": {
+      "reduktion": "MWh/a"
+    },
+    "WP_EndenergieAngaben": {
+      "eeSektorGHD": "MWh/a",
+      "eeSektorHaushalte": "MWh/a",
+      "eeSektorIndustrie": "MWh/a",
+      "eeSektorLiegenschaften": "MWh/a",
+      "endenergieEnTrGesamt": "MWh/a"
+    },
+    "WP_EndenergieEnergietraeger": {
+      "endenergie": "MWh/a"
+    },
+    "WP_EndenergieSektor": {
+      "eeSektorGHD": "MWh/a",
+      "eeSektorHaushalte": "MWh/a",
+      "eeSektorIndustrie": "MWh/a",
+      "eeSektorLiegenschaften": "MWh/a",
+      "endenergieGesamt": "MWh/a"
+    },
+    "WP_EnergieBaublock": {
+      "kaelteDichte": "MWh/(ha*a)",
+      "kaelteMenge": "MWh/a",
+      "waermeDichte": "MWh/(ha*a)",
+      "waermeMenge": "MWh/a"
+    },
+    "WP_EnergieRaster": {
+      "waermeDichte": "MWh/(ha*a)"
+    },
+    "WP_Energiebilanz": {
+      "anteilLeitungsgebWaermeversorgung": "%",
+      "eeGesamtProzesse": "MWh",
+      "territorialerEmissionsfaktorStrom": "tCO2-eq/MWh",
+      "thgEmissionenGasnetz": "tCO2-eq/a",
+      "thgEmissionenGesamt": "tCO2-eq/a",
+      "thgEmissionenLeitungsgebWaerme": "tCO2-eq/a",
+      "waermeverbrauchBedarfGebaeude": "MWh"
+    },
+    "WP_Energieeinsparpotenzialgebiet": {
+      "anteilGebHoherEeKennwert": "%"
+    },
+    "WP_EnergietraegerMenge": {
+      "endenergie": "MWh/a"
+    },
+    "WP_EnergietraegerMengeRaster": {
+      "endenergie": "MWh/a"
+    },
+    "WP_GebaeudeBaublock": {
+      "nutzflaeche": "ha"
+    },
+    "WP_GebaeudeNetzanschluss": {
+      "anteil": "%"
+    },
+    "WP_GebauedeWaerme": {
+      "waermeverbrauchBedarf": "MWh/a"
+    },
+    "WP_GewaesserRessource": {
+      "deltaTAbkuehlung": "K",
+      "deltaTErwaermung": "K",
+      "durchflussMNQ": "m3/s",
+      "durchflussMQ": "m3/s",
+      "temperaturMax": "°C",
+      "temperaturMin": "°C",
+      "volumen": "m3"
+    },
+    "WP_GrossverbraucherBedarf": {
+      "abwaermeTemperatur": "°C",
+      "bedarfTemperaturniveau": "°C",
+      "endenergie": "MWh/a",
+      "nutzenergieKaelte": "MWh/a",
+      "rueckkuehlleistung": "MWh",
+      "umstellungStromMehrbedarf": "MWh/a"
+    },
+    "WP_Kaeltelinie": {
+      "kaeltelinienDichte": "MWh/(m*a)",
+      "laenge": "m"
+    },
+    "WP_Kaeltenetz": {
+      "laenge": "m"
+    },
+    "WP_Massnahme": {
+      "endenergieEinsparung": "MWh/a",
+      "treibausgaseEinsparung": "tCO2e/a"
+    },
+    "WP_PotenzialWaermeerzeugung": {
+      "waermepotenzial": "MWh/a"
+    },
+    "WP_PotenzialWaermenutzung": {
+      "waermepotenzial": "MWh/a"
+    },
+    "WP_SanierungAngaben": {
+      "sanierungsrate": "%/a"
+    },
+    "WP_ThermischeNetze": {
+      "laenge": "m"
+    },
+    "WP_ThermischesNetz": {
+      "laenge": "m"
+    },
+    "WP_Treibhausgasemissionen": {
+      "thgEmissionenEnTrGesamt": "tCO2-eq/a",
+      "thgSektorGHD": "tCO2-eq/a",
+      "thgSektorHaushalte": "tCO2-eq/a",
+      "thgSektorIndustrie": "tCO2-eq/a",
+      "thgSektorLiegenschaften": "tCO2-eq/a"
+    },
+    "WP_TreibhausgasemissionenSektor": {
+      "thgEmissionenGesamt": "tCO2-eq/a",
+      "thgSektorGHD": "tCO2-eq/a",
+      "thgSektorHaushalte": "tCO2-eq/a",
+      "thgSektorIndustrie": "tCO2-eq/a",
+      "thgSektorLiegenschaften": "tCO2-eq/a"
+    },
+    "WP_VersorgungsgebieteAggregiert": {
+      "endenergie": "MWh",
+      "flaeche": "ha"
+    },
+    "WP_WaermeKaelteNetz": {
+      "laenge": "m"
+    },
+    "WP_WaermeerzeugerAngaben": {
+      "feuerungsleistung": "MW"
+    },
+    "WP_WaermeinfrastrukturAggregiert": {
+      "bedarfGruenesMethanZieljahr": "MWh",
+      "speicherkapazitaetWaermespeicher": "MWh"
+    },
+    "WP_Waermelinie": {
+      "laenge": "m",
+      "waermeMenge": "MWh/a",
+      "waermelinienDichte": "MWh/(m*a)"
+    },
+    "WP_Waermenetz": {
+      "laenge": "m",
+      "temperatur": "°C"
+    },
+    "WP_WaermenetzeGesamt": {
+      "trassenlaenge": "m"
+    },
+    "WP_Waermepumpeneignung": {
+      "anteilGebauede": "%",
+      "anteilWaermebedarf": "%"
+    },
+    "WP_WaermeversorgungArt": {
+      "eeDezentraleVersorgung": "MWh/a",
+      "eeWaermenetzVersorgung": "MWh/a"
+    },
+    "WP_Waermeversorgungsgebiet": {
+      "sanierungsrate": "%/a",
+      "waermeMenge": "MWh/a"
+    },
+    "WP_WaermeversorgungsgebietStuetzjahr": {
+      "sanierungsrate": "%/a",
+      "waermeMenge": "MWh/a"
+    },
+    "WP_WaermeversorgungsgebietUmsetzung": {
+      "sanierungsrate": "%/a",
+      "waermeMenge": "MWh/a"
+    },
+    "WP_WaermeversorgungsgebietZieljahr": {
+      "sanierungsrate": "%/a",
+      "waermeMenge": "MWh/a"
+    },
+    "WP_Waermversorgungsgebiet": {
+      "sanierungsrate": "%/a",
+      "waermeMenge": "MWh/a"
+    }
+  }
+}

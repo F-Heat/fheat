@@ -3,14 +3,13 @@
 One function per target class picks the F|Heat objects (rows, networks)
 and their geometry; :func:`fill` takes every attribute
 from the class's table in :mod:`fheat_core.export.xwp.mapping`, the values
-F|Heat derives from :data:`RULES`. They need no xplan-tools. A record is
+F|Heat derives from :data:`RULES`. A record is
 
     {"featuretype": "WP_Waermelinie", "key": "<stable F|Heat key>",
      "geometry": <shapely geometry or None>, "geometry_property": "position",
      "properties": {...}}
 
-The builder adds ids and references and turns the records into xplan-tools
-models. The attribute choices are documented in ``docs/xwp_mapping.md``.
+The builder adds ids and references. The attribute choices are documented in ``docs/xwp_mapping.md``.
 """
 from __future__ import annotations
 
@@ -18,6 +17,7 @@ import dataclasses
 import hashlib
 import math
 import re
+from collections import Counter
 from dataclasses import dataclass
 from typing import Callable, Optional, Sequence
 
@@ -57,13 +57,14 @@ class NetworkResult:
 class Source:
     """What one feature is filled from: the config, an F|Heat row or a network, as far as the class needs them.
 
-    A building block has its building as ``row`` and its ``key``.
+    A building block has its ``buildings``, their sums as ``row`` and its ``key``.
     """
 
     config: Optional[XWPExportConfig] = None
     row: Optional[dict] = None
     network: Optional[NetworkResult] = None
     key: Optional[str] = None
+    buildings: Sequence[dict] = ()
 
     @property
     def summary(self) -> dict:
@@ -81,21 +82,15 @@ def suitability_stage(heat_demand_density, thresholds: Optional[tuple[float, flo
     return mapping.SUITABILITY_STAGES[-1]
 
 
-def no_statement(config: XWPExportConfig) -> bool:
-    """No suitability statement is needed: supply type Prüfgebiet or the simplified procedure."""
-    return config.supply_type in mapping.NO_STATEMENT_SUPPLY_TYPES or config.procedure in mapping.NO_STATEMENT_PROCEDURES
+def _no_statement(source: Source) -> Optional[str]:
+    """Stage "no statement" for a Prüfgebiet, else None."""
+    return mapping.NO_STATEMENT if source.config.supply_type in mapping.NO_STATEMENT_SUPPLY_TYPES else None
 
 
 def _suitability(source: Source) -> Optional[str]:
-    """The stage for a heat network: no statement where none is needed, else from the thresholds, if set."""
-    if no_statement(source.config):
-        return mapping.NO_STATEMENT
-    return suitability_stage(source.row.get(cols.HEAT_DEMAND_DENSITY), source.config.suitability_thresholds)
-
-
-def _heat_fed_in(source: Source) -> float:
-    """Heat fed into the network: demand of the connected buildings plus the losses [MWh/a]."""
-    return float(source.summary[cols.TOTAL_HEAT_DEMAND]) + float(source.summary.get(cols.TOTAL_LOSS) or 0.0)
+    """The stage for a heat network: no statement for a Prüfgebiet, else from the thresholds, if set."""
+    return _no_statement(source) or suitability_stage(
+        source.row.get(cols.HEAT_DEMAND_DENSITY), source.config.suitability_thresholds)
 
 
 def building_type_code(building: dict) -> str:
@@ -107,10 +102,10 @@ def building_type_code(building: dict) -> str:
 
 
 def construction_period_code(building: dict) -> str:
-    """WP_Baualtersklasse of one building: from its construction year, else its LANUV age class, else unknown.
+    """WP_BaualtersklasseJZ of one building: from its construction year, else its LANUV age class, else unknown.
 
     A building the NRW adapter merged from parts of different age classes
-    ("1945, 2022") is unknown unless the classes fall into one category.
+    ("1945, 2022") is unknown unless the classes fall into one period.
     """
     year = _number(building.get(cols.CONSTRUCTION_YEAR))
     if year is not None and year > 0:  # 0 is a common placeholder for "unknown"
@@ -120,16 +115,32 @@ def construction_period_code(building: dict) -> str:
     return periods.pop() if len(periods) == 1 and None not in periods else mapping.UNKNOWN
 
 
+def is_undescribed(building: dict) -> bool:
+    """Neither type nor construction period is known: a block of such buildings must not be written
+    (WP_GebaeudeBaublock 8)."""
+    return building_type_code(building) == construction_period_code(building) == mapping.UNKNOWN
+
+
+def _predominant(code: Callable[[dict], str], buildings: Sequence[dict]) -> str:
+    """The code most buildings of a block have, at a tie the one with more floor area; unknown only if all are."""
+    count, floor_area = Counter(), Counter()
+    for building in buildings:
+        value = code(building)
+        if value != mapping.UNKNOWN:
+            count[value] += 1
+            floor_area[value] += _number(building.get(cols.FLOOR_AREA)) or 0.0
+    return max(count, key=lambda value: (count[value], floor_area[value], value), default=mapping.UNKNOWN)
+
+
 #: Values F|Heat derives, by the name the tables give as source "rule"
 RULES: dict[str, Callable[[Source], object]] = {
-    "heat_fed_in": _heat_fed_in,
     "suitability": _suitability,
-    # decentral and hydrogen supply: F|Heat has no assessment, only the stage where none is needed
-    "no_statement": lambda source: mapping.NO_STATEMENT if no_statement(source.config) else None,
+    # decentral and hydrogen supply: F|Heat has no assessment, only the stage of a Prüfgebiet
+    "no_statement": _no_statement,
     "interim_year": lambda source: mapping.INTERIM_YEAR_CODE[source.config.supply_year],
     "block_id": lambda source: source.key,
-    "building_type": lambda source: building_type_code(source.row),
-    "construction_period": lambda source: construction_period_code(source.row),
+    "building_type": lambda source: _predominant(building_type_code, source.buildings),
+    "construction_period": lambda source: _predominant(construction_period_code, source.buildings),
 }
 
 
@@ -179,7 +190,10 @@ def plan_key(config: XWPExportConfig) -> str:
 
 
 def map_plan(config: XWPExportConfig, boundary: BaseGeometry) -> list[dict]:
-    """The plan (mode "plan" only) and its one area, both with the plan boundary.
+    """The plan (mode "plan" only) and its one area.
+
+    The plan boundary goes to the plan; the area carries it only in mode
+    "fragment", since the standard wants it there only if it differs.
 
     The key of the area includes its boundary, so two exports into the same
     plan with different boundaries get different areas.
@@ -190,7 +204,8 @@ def map_plan(config: XWPExportConfig, boundary: BaseGeometry) -> list[dict]:
     if config.mode == "plan":
         records.append(_record(mapping.PLAN, plan_key(config), area, fill(mapping.PLAN, source)))
     key = f"{plan_key(config)}/{config.area_number}/{geometry_key(area)}"
-    records.append(_record(mapping.AREA, key, area, fill(mapping.AREA, source)))
+    records.append(_record(mapping.AREA, key, None if config.mode == "plan" else area,
+                           fill(mapping.AREA, source)))
     return records
 
 
@@ -221,6 +236,8 @@ def map_waermelinien(wld_gdf: Optional[gpd.GeoDataFrame], boundary: Optional[Bas
             continue  # segments without heat demand carry no heat line
         if density is None:
             density = demand / length
+        if density <= 0:
+            continue  # a heat line needs a density above 0 (WP_Waermelinie 17)
         if boundary is not None and not boundary.covers(line):
             line = lineal(line.intersection(boundary))
             if line is None or line.length < MIN_SEGMENT_LENGTH:
@@ -267,7 +284,7 @@ def map_waermenetze(networks: Sequence[NetworkResult], config: XWPExportConfig, 
         state = net.state
         if state.net_gdf is None or state.net_gdf.empty or not state.result_summary:
             raise ValueError(f"network {net.name!r} has no result (net_gdf and result_summary of phase RESULTS).")
-        edges = _to_crs(state.net_gdf, crs)
+        edges = to_crs(state.net_gdf, crs)
         area = polygonal(unary_union(list(edges.geometry)).buffer(config.resolved_network_buffer))
         records.append(_record(mapping.HEAT_NETWORK, net.key, area,
                                fill(mapping.HEAT_NETWORK, Source(config, network=net))))
@@ -278,23 +295,39 @@ def map_waermenetze(networks: Sequence[NetworkResult], config: XWPExportConfig, 
 # Supply areas
 # ------------------------------------------------------------------
 
-def map_versorgungsgebiete(polygons_gdf: Optional[gpd.GeoDataFrame], config: XWPExportConfig) -> list[dict]:
-    """One supply area per suitability polygon, class after ``config.supply_year``.
+def map_versorgungsgebiete(planning_area_gdf: Optional[gpd.GeoDataFrame], buildings_gdf: Optional[gpd.GeoDataFrame],
+                           config: XWPExportConfig, boundary: BaseGeometry) -> list[dict]:
+    """One supply area per planning area drawn by the planner, class after ``config.supply_year``.
+
+    A supply area is a "beplantes Teilgebiet" (WPG § 3, quoted by the XSD):
+    parcels or blocks the planning authority groups to examine their heat
+    supply. The suitability polygons are a result of the analysis, not such a
+    choice, and are not written. The heat demand is that of the heated
+    buildings whose representative point lies inside the area and
+    ``boundary``; where areas overlap, a building counts in each.
 
     Every area gets ``config.supply_type``; F|Heat makes no decision per
     area. In the target-year class every suitability stage is "no statement"
-    for a Prüfgebiet or the simplified procedure; otherwise the heat network
-    stage comes from the heat demand density when
+    for a Prüfgebiet; otherwise the heat network stage comes from the heat demand density when
     ``config.suitability_thresholds`` is set.
     """
-    if polygons_gdf is None or polygons_gdf.empty:
+    if planning_area_gdf is None or planning_area_gdf.empty:
         return []
+    if buildings_gdf is None:
+        points, demand = gpd.GeoSeries(), pd.Series(dtype=float)
+    else:
+        points = buildings_gdf.representative_point()
+        demand = pd.to_numeric(buildings_gdf[cols.HEAT_DEMAND], errors="coerce").clip(lower=0).fillna(0.0)
     class_name = config.supply_area_class
     records = []
-    for row in polygons_gdf.to_dict("records"):
-        area = polygonal(row["geometry"])
+    for geometry in planning_area_gdf.geometry:
+        area = polygonal(geometry)
         if area is None:
             continue
+        inside = area.intersection(boundary)
+        heat = float(demand[points.within(inside).to_numpy()].sum())
+        row = {cols.HEAT_DEMAND: heat,
+               cols.HEAT_DEMAND_DENSITY: heat / 1000 / (inside.area / 10_000) if inside.area else None}
         records.append(_record(class_name, geometry_key(area), area, fill(class_name, Source(config, row=row))))
     return records
 
@@ -304,30 +337,45 @@ def map_versorgungsgebiete(polygons_gdf: Optional[gpd.GeoDataFrame], config: XWP
 # ------------------------------------------------------------------
 
 def map_baubloecke(buildings_gdf: Optional[gpd.GeoDataFrame], boundary: BaseGeometry) -> list[dict]:
-    """One WP_GebaeudeBaublock per heated building, with its footprint.
+    """One WP_GebaeudeBaublock per building block: the heated buildings with the same ``block_id``.
 
-    After WPG § 3, quoted by the XSD at WP_Baublock, a Baublock is "ein
-    Gebäude oder mehrere Gebäude oder Liegenschaften" (E13). A heated
-    building (heat demand > 0) counts when its representative point lies
-    inside ``boundary``; its footprint is cut to it. The key, also written
-    as ``baublockId``, is the hash of the area (S8). WP_EnergieBaublock is
-    not written: its heat demand is "Erzeugernutzwärme", F|Heat's is useful
-    heat (LANUV "Nutzenergie").
+    A heated building (heat demand > 0) counts when its representative point
+    lies inside ``boundary``. The area of a block is the footprints of its
+    buildings, cut to ``boundary``; type and construction period are the
+    predominant ones (:func:`_predominant`). A building without ``block_id``
+    is a block of its own ("ein Gebäude oder mehrere", WPG § 3), keyed by the
+    hash of its area. A block of unknown type and construction period is left
+    out (:func:`is_undescribed`). WP_EnergieBaublock is not written: its heat
+    demand is "Erzeugernutzwärme", F|Heat's is useful heat (LANUV
+    "Nutzenergie").
     """
     if buildings_gdf is None or buildings_gdf.empty:
         return []
     demand = pd.to_numeric(buildings_gdf[cols.HEAT_DEMAND], errors="coerce")
     heated = buildings_gdf[(demand > 0).to_numpy()]
     heated = heated[heated.representative_point().within(boundary).to_numpy()]
+    blocks: dict[object, list[dict]] = {}
+    for block_id, row in zip(block_ids(heated), heated.to_dict("records")):
+        blocks.setdefault(block_id, []).append(row)
     records = []
-    for row in heated.to_dict("records"):
-        footprint = row.pop(heated.geometry.name)
-        area = polygonal(footprint if boundary.covers(footprint) else footprint.intersection(boundary))
+    for block_id, rows in blocks.items():
+        if all(map(is_undescribed, rows)):
+            continue
+        footprints = [shapely.make_valid(row[heated.geometry.name]) for row in rows]
+        area = polygonal(unary_union([f if boundary.covers(f) else f.intersection(boundary) for f in footprints]))
         if area is None:
             continue
-        source = Source(row=row, key=geometry_key(area))
+        floor_areas = [_number(row.get(cols.FLOOR_AREA)) for row in rows]
+        source = Source(row={cols.FLOOR_AREA: None if None in floor_areas else sum(floor_areas)}, buildings=rows,
+                        key=block_id if isinstance(block_id, str) else geometry_key(area))
         records.append(_record(mapping.BUILDING_BLOCK, source.key, area, fill(mapping.BUILDING_BLOCK, source)))
     return records
+
+
+def block_ids(buildings: gpd.GeoDataFrame) -> list:
+    """The ``block_id`` of every building; for one without, its position (a number) as a block of its own."""
+    ids = buildings[cols.BLOCK_ID] if cols.BLOCK_ID in buildings.columns else [None] * len(buildings)
+    return [_text(value) or position for position, value in enumerate(ids)]
 
 
 # ------------------------------------------------------------------
@@ -357,7 +405,7 @@ def geometry_key(geometry: BaseGeometry) -> str:
     return hashlib.sha1(shapely.to_wkt(rounded, rounding_precision=1).encode()).hexdigest()[:16]
 
 
-def _to_crs(gdf: gpd.GeoDataFrame, crs) -> gpd.GeoDataFrame:
+def to_crs(gdf: gpd.GeoDataFrame, crs) -> gpd.GeoDataFrame:
     if crs is None or gdf.crs is None or gdf.crs == crs:
         return gdf
     return gdf.to_crs(crs)

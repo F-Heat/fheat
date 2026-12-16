@@ -3,34 +3,45 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import shutil
+from collections import defaultdict
 from pathlib import Path
 
+import geopandas as gpd
+import pandas as pd
 import pytest
-from shapely.geometry import box
+from shapely.geometry import LineString, Polygon, box
+from shapely.ops import unary_union
 
-pytest.importorskip("xplan_tools")
-pytestmark = pytest.mark.xwp
+etree = pytest.importorskip("lxml.etree")
 
 from fheat_core import columns as cols  # noqa: E402
 from fheat_core.config import FHeatConfig  # noqa: E402
-from fheat_core.export.xwp import NetworkResult, XWPExportConfig, export_xwaermeplan  # noqa: E402
+from fheat_core.export.xwp import NetworkResult, XWPExportConfig, mapping  # noqa: E402
+from fheat_core.export.xwp import export_xwaermeplan as export_to  # noqa: E402
 from fheat_core.orchestrator import FHeatOrchestrator  # noqa: E402
 
-XSD = Path(__file__).resolve().parent / "fixtures" / "xwp" / "xsd-0.9.6"
+XSD = Path(__file__).resolve().parent / "fixtures" / "xwp" / "xsd-1.0"
 PLAN_ID = "6a2f41a3-c54c-4ce8-92d2-0324e1c32e22"
 # the stub street runs beyond the parcels; the plan area covers it
 AREA = box(-50, -50, 250, 100)
-PRIVACY_NOTE = ("building blocks are single buildings: whether to publish them at this resolution is the "
+GML, XLINK = "{http://www.opengis.net/gml/3.2}", "{http://www.w3.org/1999/xlink}"
+PRIVACY_NOTE = ("building blocks of a single building: 3; whether to publish them is the "
                 "municipality's decision (data protection)")
+
+
+def planning_areas(state, *geometries):
+    return gpd.GeoDataFrame(geometry=list(geometries), crs=state.buildings_gdf.crs)
 
 
 @pytest.fixture
 def state(stub_adapter, tmp_path):
-    """The stub pipeline until RESULTS, with a WLD threshold low enough for suitability polygons."""
-    orch = FHeatOrchestrator(config=FHeatConfig(output_dir=str(tmp_path / "out"), wld_threshold=100.0),
+    """The stub pipeline until RESULTS, with one planning area around its three buildings."""
+    orch = FHeatOrchestrator(config=FHeatConfig(output_dir=str(tmp_path / "out")),
                              adapter=stub_adapter)
     orch.run_all()
-    assert not orch.state.polygons_gdf.empty
+    orch.state.planning_area_gdf = planning_areas(orch.state, box(0, 0, 150, 50))
+    orch.state.buildings_gdf[cols.BUILDING_TYPE] = "EFH"  # a building without type and period is no block
     return orch.state
 
 
@@ -38,14 +49,62 @@ def state(stub_adapter, tmp_path):
 def config():
     return XWPExportConfig(
         plan_name="Wärmeplan Test", municipality_name="Steinfurt", municipality_key="05566084",
-        base_year=2022, decision_date=datetime.date(2026, 6, 30),
+        base_year=2022, plan_status="5000", reporting="9000", decision_date=datetime.date(2026, 6, 30),
     )
 
 
-def read(path):
-    from xplan_tools.interface import Datasource
+def export_xwaermeplan(*args, schema_dir=XSD, **kwargs):
+    return export_to(*args, schema_dir=schema_dir, **kwargs)
 
-    return Datasource(str(path)).repo().get_all()
+
+class Element:
+    """One object of a written GML, read without the code that wrote it."""
+
+    def __init__(self, element):
+        self.element, self.name = element, etree.QName(element).localname
+        self.id = element.get(f"{GML}id")
+
+    def _child(self, attribute):
+        return self.element.find(f".//{{{mapping.NAMESPACE}}}{attribute}")
+
+    def has(self, attribute) -> bool:
+        return self._child(attribute) is not None
+
+    def text(self, attribute) -> str:
+        return self._child(attribute).text
+
+    def number(self, attribute) -> float:
+        return float(self.text(attribute))
+
+    def uom(self, attribute) -> str:
+        return self._child(attribute).get("uom")
+
+    def href(self, attribute) -> str:
+        return self._child(attribute).get(f"{XLINK}href")
+
+    def geometry(self, attribute="position"):
+        """The union of the parts of a MultiSurface (exteriors less interiors) or MultiCurve."""
+        def line(node):
+            numbers = [float(v) for v in node.findtext(f".//{GML}posList").split()]
+            return list(zip(numbers[::2], numbers[1::2]))
+
+        root = self._child(attribute)
+        parts = [LineString(line(n)) for n in root.iter(f"{GML}LineString")]
+        parts += [Polygon(line(n.find(f"{GML}exterior")), [line(i) for i in n.iterfind(f"{GML}interior")])
+                  for n in root.iter(f"{GML}Polygon")]
+        return unary_union(parts)
+
+
+def read(path) -> dict[str, list[Element]]:
+    """``{class: objects}`` of a written GML."""
+    objects = defaultdict(list)
+    for element in etree.parse(str(path)).getroot().iterfind("./*/*"):
+        objects[etree.QName(element).localname].append(Element(element))
+    return objects
+
+
+def ids(path) -> set[str]:
+    return {o.id for objects in read(path).values() for o in objects}
 
 
 def test_plan_is_written_and_schema_valid(state, config, tmp_path):
@@ -55,8 +114,8 @@ def test_plan_is_written_and_schema_valid(state, config, tmp_path):
     assert report.file == tmp_path / "plan.gml" and report.file.is_file()
     assert report.counts == {
         "WP_Plan": 1, "WP_Bereich": 1, "WP_Waermelinie": 1, "WP_Waermenetz": 1,
-        "WP_WaermeversorgungsgebietZieljahr": len(state.polygons_gdf),
-        "WP_GebaeudeBaublock": 3,  # one per heated building
+        "WP_WaermeversorgungsgebietZieljahr": 1,  # the planning area, not the suitability polygons
+        "WP_GebaeudeBaublock": 3,  # the stub buildings have no block id: one each
     }
     assert report.notes == ["plan boundary: the boundary passed to the export", PRIVACY_NOTE]
 
@@ -64,36 +123,54 @@ def test_plan_is_written_and_schema_valid(state, config, tmp_path):
 def test_round_trip_keeps_ids_and_values(state, config, tmp_path):
     report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
     gml = read(report.file)
-    assert len(gml.features) == sum(report.counts.values())
-    [netz] = [f for f in gml.get_features() if f.get_name() == "WP_Waermenetz"]
-    assert netz.laenge.value == pytest.approx(state.result_summary["total_route_length_m"])
-    assert netz.laenge.uom == "m"
-    assert netz.anzahlGebaeudeAnschluss == state.result_summary["total_buildings"]
-    assert netz.status == "3000"
-    [plan] = [f for f in gml.get_features() if f.get_name() == "WP_Plan"]
-    assert plan.planungsverantwortlicheStelle.regionalSchluessel12 == "055660084084"
-    assert plan.beschlussDatum == datetime.date(2026, 6, 30)
-    [bereich] = [f for f in gml.get_features() if f.get_name() == "WP_Bereich"]
-    assert bereich.gehoertZuPlan == plan.id and plan.bereich == [bereich.id]
-    assert all(f.gehoertZuBereich == bereich.id for f in gml.get_features() if hasattr(f, "gehoertZuBereich"))
+    assert {name: len(objects) for name, objects in gml.items()} == report.counts
+    [netz] = gml["WP_Waermenetz"]
+    assert netz.number("laenge") == pytest.approx(state.result_summary["total_network_length_m"])
+    assert netz.number("laenge") > state.result_summary["total_route_length_m"]  # with the house connections
+    assert netz.uom("laenge") == "m"
+    assert netz.number("anzahlGebaeudeAnschluss") == state.result_summary["total_buildings"]
+    assert netz.text("status") == "3000"
+    [plan], [bereich] = gml["WP_Plan"], gml["WP_Bereich"]
+    assert plan.text("regionalSchluessel12") == "055660084084"
+    assert (plan.text("planstatus"), plan.text("beschlussDatum")) == ("5000", "2026-06-30")
+    assert plan.geometry("raeumlicherGeltungsbereich").equals(AREA) and not bereich.has("geltungsbereich")
+    assert bereich.href("gehoertZuPlan") == f"#{plan.id}" and plan.href("bereich") == f"#{bereich.id}"
+    assert all(o.href("gehoertZuBereich") == f"#{bereich.id}"
+               for name, objects in gml.items() if name not in ("WP_Plan", "WP_Bereich") for o in objects)
+
+
+def test_geometry_keeps_holes_and_several_parts(state, config, tmp_path):
+    ring = Polygon(AREA.exterior, [box(-40, 60, -20, 90).exterior])
+    boundary = unary_union([ring, box(300, 0, 310, 10)])
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=boundary)
+    assert report.ok, report.issues
+    [plan] = read(report.file)["WP_Plan"]
+    assert plan.geometry("raeumlicherGeltungsbereich").equals(boundary)
+
+
+def test_same_geometry_twice_gets_two_ids(state, config, tmp_path):
+    state.wld_gdf = pd.concat([state.wld_gdf, state.wld_gdf], ignore_index=True)
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
+    assert report.ok, report.issues
+    assert len({o.id for o in read(report.file)["WP_Waermelinie"]}) == 2
 
 
 def test_ids_are_stable_across_runs(state, config, tmp_path):
     first = export_xwaermeplan(state, config, tmp_path / "a.gml", boundary=AREA)
     second = export_xwaermeplan(state, config, tmp_path / "b.gml", boundary=AREA)
-    assert set(read(first.file).features) == set(read(second.file).features)
+    assert ids(first.file) == ids(second.file)
 
 
 def test_ids_depend_on_the_municipality(state, config, tmp_path):
     other = dataclasses.replace(config, municipality_key="05515000", municipality_name="Münster")
-    a = read(export_xwaermeplan(state, config, tmp_path / "a.gml", boundary=AREA).file)
-    b = read(export_xwaermeplan(state, other, tmp_path / "b.gml", boundary=AREA).file)
-    assert not set(a.features) & set(b.features)
+    a = ids(export_xwaermeplan(state, config, tmp_path / "a.gml", boundary=AREA).file)
+    b = ids(export_xwaermeplan(state, other, tmp_path / "b.gml", boundary=AREA).file)
+    assert not a & b
 
 
 def test_schema_location_names_the_written_version(state, config, tmp_path):
     report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
-    assert "/xsd/0.9.6/waermeplan.xsd" in report.file.read_text(encoding="utf-8")
+    assert "/-/raw/1.0/xsd/waermeplan.xsd " in report.file.read_text(encoding="utf-8")
 
 
 def test_fragment_refers_to_the_municipality_plan(state, tmp_path):
@@ -119,58 +196,29 @@ def test_fragment_without_plan_id_refers_to_a_derived_id(state, tmp_path):
     assert any(str(derived) in note and "replace it" in note for note in report.notes)
 
 
-def test_fragment_round_trip(state, tmp_path):
-    """xplan-tools rejects a fragment as a collection (open mandatory reference), so every feature is read alone."""
-    from fheat_core.export.xwp.writer import read_features
-
+def test_fragment_area_carries_the_boundary(state, tmp_path):
     config = XWPExportConfig(mode="fragment", plan_id=PLAN_ID, municipality_key="05566084")
     report = export_xwaermeplan(state, config, tmp_path / "fragment.gml", boundary=AREA)
-    features = read_features(report.file)
-    assert sorted(f.get_name() for f in features.values()) == sorted(
-        name for name, n in report.counts.items() for _ in range(n))
-    [bereich] = [f for f in features.values() if f.get_name() == "WP_Bereich"]
-    assert str(bereich.gehoertZuPlan) == PLAN_ID
-    assert all(f.gehoertZuBereich == bereich.id for f in features.values() if hasattr(f, "gehoertZuBereich"))
-    [netz] = [f for f in features.values() if f.get_name() == "WP_Waermenetz"]
-    assert netz.laenge.value == pytest.approx(state.result_summary["total_route_length_m"])
+    [bereich] = read(report.file)["WP_Bereich"]
+    assert bereich.geometry("geltungsbereich").equals(AREA)
 
 
-def test_reference_errors_in_a_fragment_are_found(state):
-    import uuid
-
-    from fheat_core.export.xwp.builder import build_collection
-    from fheat_core.export.xwp.mappers import map_plan, map_waermenetze
-
-    config = XWPExportConfig(mode="fragment", municipality_key="05566084")
-    [netz] = map_waermenetze([NetworkResult(state)], config, state.wld_gdf.crs)
-    netz["properties"]["refMassnahme"] = uuid.uuid4()  # a measure that is not in the file
-    collection, issues = build_collection([*map_plan(config, AREA), netz], config, state.wld_gdf.crs.to_epsg())
-    assert collection is None
-    assert [i.level for i in issues] == ["structure"] and "refMassnahme" in issues[0].message
-
-
-def test_energy_carrier_and_interim_year(state, config, tmp_path):
-    config = dataclasses.replace(config, source_energy_carrier="72002", supply_year="2030")
-    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", schema_dir=XSD, boundary=AREA)
+def test_interim_year(state, config, tmp_path):
+    report = export_xwaermeplan(state, dataclasses.replace(config, supply_year="2030"), tmp_path / "plan.gml",
+                                boundary=AREA)
     assert report.ok, report.issues
-    collection = read(report.file)
-    [netz] = [f for f in collection.get_features() if f.get_name() == "WP_Waermenetz"]
-    summary = state.result_summary
-    assert netz.eeNachEnergietraeger.energietraeger == "72002"
-    assert netz.eeNachEnergietraeger.endenergie.value == pytest.approx(
-        summary["total_heat_demand_mwh_a"] + summary["total_loss_mwh_a"])
-    areas = [f for f in collection.get_features() if f.get_name() == "WP_WaermeversorgungsgebietStuetzjahr"]
-    assert areas and all(a.stuetzjahr == "1000" for a in areas)
+    areas = read(report.file)["WP_WaermeversorgungsgebietStuetzjahr"]
+    assert areas and all(a.text("stuetzjahr") == "1000" for a in areas)
 
 
 def test_several_networks(state, config, tmp_path):
     nets = [NetworkResult(state, name="Netz A"), NetworkResult(state, name="Netz B")]
     report = export_xwaermeplan(state, config, tmp_path / "plan.gml", networks=nets, boundary=AREA)
     assert report.ok, report.issues
-    collection = read(report.file)
-    names = sorted((f.name, f.status) for f in collection.get_features() if f.get_name() == "WP_Waermenetz")
-    assert names == [("Netz A", "3000"), ("Netz B", "3000")]
-    assert {f.versorgungsart for f in collection.get_features() if hasattr(f, "versorgungsart")} == {"40001"}
+    gml = read(report.file)
+    assert sorted((n.text("name"), n.text("status")) for n in gml["WP_Waermenetz"]) == [
+        ("Netz A", "3000"), ("Netz B", "3000")]
+    assert {a.text("versorgungsart") for a in gml["WP_WaermeversorgungsgebietZieljahr"]} == {"40001"}
 
 
 def test_analysis_only_has_no_network(state, config, tmp_path):
@@ -190,17 +238,84 @@ def test_features_outside_the_boundary_are_left_out(state, config, tmp_path):
     assert "heated buildings outside the plan boundary, in no building block: 3" in report.notes
 
 
+def test_supply_areas_are_the_planning_areas(state, config, tmp_path):
+    first, *others = state.buildings_gdf.representative_point()
+    heat = state.buildings_gdf[cols.HEAT_DEMAND].tolist()
+    around_first, around_all = first.buffer(1), unary_union([first, *others]).envelope.buffer(2)
+    state.planning_area_gdf = planning_areas(state, around_first, around_all).to_crs(4326)  # drawn in WGS 84
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
+    assert report.ok, report.issues
+    areas = read(report.file)["WP_WaermeversorgungsgebietZieljahr"]
+    assert [a.number("waermeMenge") for a in areas] == pytest.approx([heat[0] / 1000, sum(heat) / 1000])
+    assert "supply areas overlap by 0.00 ha; heated buildings counted in more than one: 1" in report.notes
+
+
+def test_supply_area_is_cut_to_the_boundary_with_its_heat_demand(state, config, tmp_path):
+    inside, *_ = state.buildings_gdf.representative_point()
+    boundary = inside.buffer(3)
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", networks=[], boundary=boundary)
+    assert report.ok, report.issues
+    [area] = read(report.file)["WP_WaermeversorgungsgebietZieljahr"]
+    assert area.geometry().area == pytest.approx(boundary.area, rel=1e-3)
+    assert area.number("waermeMenge") == pytest.approx(state.buildings_gdf[cols.HEAT_DEMAND].iloc[0] / 1000)
+
+
+@pytest.mark.parametrize("drawn", [None, []])
+def test_without_a_planning_area_there_is_no_supply_area(state, config, tmp_path, drawn):
+    state.planning_area_gdf = drawn if drawn is None else planning_areas(state)
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
+    assert report.ok, report.issues
+    assert "WP_WaermeversorgungsgebietZieljahr" not in report.counts
+    assert "no planning area: the file holds no supply area" in report.notes
+
+
+def test_supply_area_findings_stop_the_export(state, config, tmp_path, monkeypatch):
+    from fheat_core.export.xwp import export as export_module
+    from fheat_core.export.xwp.mappers import map_versorgungsgebiete
+
+    # a mapper that loses the supply areas
+    monkeypatch.setattr(export_module, "map_versorgungsgebiete", lambda *args: map_versorgungsgebiete(*args)[1:])
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
+    assert report.file is None and no_file_in(tmp_path)
+    assert [i.level for i in report.issues] == ["consistency"]
+    assert report.issues[0].message.startswith("waermeMenge of the supply areas 0.000 MWh/a != heat demand of the heated")
+
+
 def no_file_in(directory: Path) -> bool:
     """No export file in ``directory``, not even a partial one (the state fixture writes into ``out/``)."""
     return not any(p.suffix == ".gml" for p in directory.iterdir())
 
 
-def test_structure_findings_stop_the_export(state, config, tmp_path):
+def test_invalid_codes_stop_the_export(state, config, tmp_path):
     config.procedure = "9999"  # past the config check: a code the schema does not know
     report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
     assert report.file is None and no_file_in(tmp_path)
-    assert [(i.level, i.feature.split()[0]) for i in report.issues] == [("structure", "WP_Plan")]
+    assert report.issues and {i.level for i in report.issues} == {"schema"}
     assert "verfahrensart" in report.issues[0].message
+
+
+def test_buildings_without_type_and_period_are_left_out_and_counted(state, config, tmp_path):
+    state.buildings_gdf[cols.FLOOR_AREA] = 120.0
+    state.buildings_gdf[cols.FUNCTION] = ["9998", "1010", "1010"]
+    state.buildings_gdf[cols.CONSTRUCTION_YEAR] = None
+    state.buildings_gdf[cols.AGE] = None
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
+    assert report.ok, report.issues
+    assert report.counts["WP_GebaeudeBaublock"] == 2
+    assert ("heated buildings without building type and construction period, in no building block: 1"
+            in report.notes)
+
+
+def test_buildings_with_the_same_block_id_are_one_block(state, config, tmp_path):
+    state.buildings_gdf[cols.FLOOR_AREA] = 120.0
+    state.buildings_gdf[cols.BLOCK_ID] = ["u1m0ww9qdgz4", "u1m0ww9qdgz4", None]
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
+    assert report.ok, report.issues
+    block, alone = read(report.file)["WP_GebaeudeBaublock"]
+    assert block.text("baublockId") == "u1m0ww9qdgz4" and block.number("nutzflaeche") == pytest.approx(0.024)
+    assert block.geometry().equals(unary_union(state.buildings_gdf.geometry.iloc[:2]))
+    assert alone.number("nutzflaeche") == pytest.approx(0.012)
+    assert any(note.startswith("building blocks of a single building: 1;") for note in report.notes)
 
 
 def test_consistency_findings_stop_the_export(state, config, tmp_path, monkeypatch):
@@ -265,8 +380,9 @@ def test_conformity_findings_stop_the_export(state, config, tmp_path, change, mi
     assert report.issues[0].message.startswith(missing)
 
 
-def test_conformity_allows_the_small_heat_planning_without_suitability(state, config, tmp_path):
-    config = dataclasses.replace(config, supply_type="1000", procedure="2000")
+@pytest.mark.parametrize("procedure, legal_basis", [("2000", "1000"), ("4000", "2000")])
+def test_suitability_is_optional_outside_the_regular_procedure(state, config, tmp_path, procedure, legal_basis):
+    config = dataclasses.replace(config, supply_type="1000", procedure=procedure, legal_basis=legal_basis)
     report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
     assert report.ok, report.issues
 
@@ -280,27 +396,29 @@ def test_schema_findings_stop_the_export(state, config, tmp_path, monkeypatch):
     assert [i.level for i in report.issues] == ["schema"]
 
 
-def test_without_schema_dir_the_notes_say_so(state, config, tmp_path):
-    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", boundary=AREA)
-    assert report.ok and not report.schema_checked
-    assert report.notes[-1] == "GML not checked against the XSD (no schema_dir given)"
+def test_xsd_of_another_version_stops_the_export(state, config, tmp_path):
+    other = tmp_path / "xsd"
+    shutil.copytree(XSD, other)
+    xsd = other / "waermeplan.xsd"
+    xsd.write_text(xsd.read_text(encoding="utf-8").replace(mapping.NAMESPACE, "http://www.xwaermeplan.de/0/9/6"),
+                   encoding="utf-8")
+    report = export_xwaermeplan(state, config, tmp_path / "plan.gml", schema_dir=other, boundary=AREA)
+    assert report.file is None and no_file_in(tmp_path)
+    assert {i.level for i in report.issues} == {"schema"}
 
 
 def test_features_are_cut_to_the_parcels_by_default(state, config, tmp_path):
-    from shapely import wkt
-
     report = export_xwaermeplan(state, config, tmp_path / "plan.gml")
     assert report.ok, report.issues
     parcels = state.parcels_gdf.union_all().buffer(0.01)
-    features = list(read(report.file).get_features())
-    areas = [wkt.loads(f.position.wkt) for f in features
-             if f.get_name() in ("WP_Waermenetz", "WP_WaermeversorgungsgebietZieljahr")]
+    gml = read(report.file)
+    areas = [o.geometry() for o in gml["WP_Waermenetz"] + gml["WP_WaermeversorgungsgebietZieljahr"]]
     assert areas and all(parcels.covers(a) for a in areas)
     # the stub street runs beyond the parcels: cut, its heat demand outside is named in the notes
-    [line] = [f for f in features if f.get_name() == "WP_Waermelinie"]
-    assert parcels.covers(wkt.loads(line.position.wkt))
-    assert line.laenge.value == pytest.approx(90.0)
-    assert line.waermeMenge.value == pytest.approx(line.waermelinienDichte.value * 90.0)
+    [line] = gml["WP_Waermelinie"]
+    assert parcels.covers(line.geometry())
+    assert line.number("laenge") == pytest.approx(90.0)
+    assert line.number("waermeMenge") == pytest.approx(line.number("waermelinienDichte") * 90.0)
     assert report.notes[0] == "plan boundary: the union of the parcels (no boundary passed)"
     assert report.notes[1].startswith("heat lines cut at the plan boundary: 1;")
 

@@ -1,20 +1,30 @@
-"""Write a collection as GML (xplan-tools) and check it against the XSD.
+"""Write features as GML and check the file against the XSD.
 
-GML is the only format: JSON-FG as xplan-tools 1.26 writes it does not
-validate against the JSON schema of XWaermeplan 0.9.6, and the schema-valid
-form cannot be read by xplan-tools (docs/xwp_mapping.md).
+GML is the only format (docs/xwp_mapping.md, "JSON-FG").
 """
 from __future__ import annotations
 
+import uuid
 from pathlib import Path
+from typing import Iterable
+
+import shapely
+from shapely.geometry.polygon import orient
 
 from fheat_core.export.xwp import mapping
+from fheat_core.export.xwp.builder import Feature
 
 SUFFIX = ".gml"
+COORDINATE_DECIMALS = 3  # mm
 
-SPEC_RAW = "https://gitlab.opencode.de/xleitstelle/xwaermeplan/spezifikation/-/raw/main"
+#: the tag of the version, not ``main``: there the next version replaces the XSD
+XSD_URL = ("https://gitlab.opencode.de/xleitstelle/xwaermeplan/spezifikation/-/raw/"
+           f"{mapping.SCHEMA_VERSION}/xsd/waermeplan.xsd")
 SF_NAMESPACE = "http://www.opengis.net/ogcapi-features-1/1.0/sf"
 SF_XSD = "http://schemas.opengis.net/ogcapi/features/part1/1.0/xml/core-sf.xsd"
+GML_NAMESPACE = "http://www.opengis.net/gml/3.2"
+XLINK_NAMESPACE = "http://www.w3.org/1999/xlink"
+XSI_NAMESPACE = "http://www.w3.org/2001/XMLSchema-instance"
 
 
 def gml_path(path) -> Path:
@@ -25,88 +35,87 @@ def gml_path(path) -> Path:
     return path
 
 
-def write(collection, path) -> Path:
-    """Write ``collection`` to the GML file ``path``."""
-    from xplan_tools.interface import Datasource
+def write(features: Iterable[Feature], srid: int, path) -> Path:
+    """Write ``features`` with coordinates in ``EPSG:<srid>`` to the GML file ``path``."""
+    from lxml import etree
 
     path = gml_path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    if any(f.get_name() == mapping.PLAN for f in collection.get_features()):
-        with Datasource(str(path), format="gml", for_write=True).repo() as repo:
-            repo.save_all(collection)
-    else:
-        _write_gml_without_plan(collection, path)
-    _pin_schema_link(path)
+    root = etree.Element(
+        f"{{{SF_NAMESPACE}}}FeatureCollection",
+        nsmap={None: mapping.NAMESPACE, "gml": GML_NAMESPACE, "xlink": XLINK_NAMESPACE,
+               "xsi": XSI_NAMESPACE, "sf": SF_NAMESPACE},
+        attrib={
+            f"{{{XSI_NAMESPACE}}}schemaLocation": (
+                f"{mapping.NAMESPACE} {XSD_URL} {SF_NAMESPACE} {SF_XSD} "
+                f"{GML_NAMESPACE} https://schemas.opengis.net/gml/3.2.1/gml.xsd"
+            ),
+            _gml("id"): f"GML_{uuid.uuid4()}",
+        },
+    )
+    for feature in features:
+        member = etree.SubElement(root, f"{{{SF_NAMESPACE}}}featureMember")
+        element = etree.SubElement(member, _xwp(feature.featuretype), {_gml("id"): f"GML_{feature.id}"})
+        _attributes(element, feature.featuretype, feature.properties, srid, f"GML_{feature.id}_geometry")
+    etree.ElementTree(root).write(str(path), pretty_print=True, xml_declaration=True, encoding="UTF-8")
     return path
 
 
-def read_features(path) -> dict:
-    """``{id: feature}`` of a written GML file, every feature validated by xplan-tools.
-
-    xplan-tools reads a file only as a whole collection and rejects a
-    fragment, whose area refers to a plan outside the file (a mandatory
-    reference it cannot drop, 1.26). This reads the features the way its
-    readers do, without the collection's reference check.
-    """
-    from lxml import etree
-    from xplan_tools.util import parse_srs
-
-    from fheat_core.export.xwp.builder import appschema
-
-    schema = appschema()
-    features = {}
-    root = etree.parse(str(gml_path(path))).getroot()
-    srid = parse_srs(next(e.get("srsName") for e in root.iter() if e.get("srsName")))
-    for element in root.iterfind("./*/*"):
-        if etree.QName(element).namespace != mapping.NAMESPACE:
-            continue  # gml:boundedBy
-        model = schema.model_factory(etree.QName(element).localname).model_validate(element, context={"srid": srid})
-        features[model.id] = model
-    return features
+def _gml(name: str) -> str:
+    return f"{{{GML_NAMESPACE}}}{name}"
 
 
-def _write_gml_without_plan(collection, path: Path) -> None:
-    """The GML of a fragment, as xplan-tools would write it.
+def _xwp(name: str) -> str:
+    return f"{{{mapping.NAMESPACE}}}{name}"
 
-    xplan-tools' GML writer takes the envelope of the plan geometry and
-    fails without a WP_Plan (1.26), although XWaermeplan files carry no
-    envelope; so the root is built here and every feature is serialised by
-    xplan-tools itself.
-    """
-    import uuid
 
+def _attributes(parent, class_name: str, properties: dict, srid: int, geometry_id: str) -> None:
+    """The attributes of one object or data type, in the order of its table, which is that of the XSD."""
     from lxml import etree
 
-    gml = "http://www.opengis.net/gml/3.2"
-    nsmap = {None: mapping.NAMESPACE, "gml": gml, "xlink": "http://www.w3.org/1999/xlink",
-             "xsi": "http://www.w3.org/2001/XMLSchema-instance", "sf": SF_NAMESPACE}
-    root = etree.Element(f"{{{SF_NAMESPACE}}}FeatureCollection", nsmap=nsmap, attrib={
-        f"{{{nsmap['xsi']}}}schemaLocation": (
-            f"{mapping.NAMESPACE} {SPEC_RAW}/xsd/waermeplan.xsd {SF_NAMESPACE} {SF_XSD} "
-            f"{gml} https://schemas.opengis.net/gml/3.2.1/gml.xsd"
-        ),
-        f"{{{gml}}}id": f"GML_{uuid.uuid4()}",
-    })
-    for feature in collection.get_features():
-        etree.SubElement(root, f"{{{SF_NAMESPACE}}}featureMember").append(feature.model_dump_gml(feature_srs=True))
-    etree.ElementTree(root).write(str(path), pretty_print=True, xml_declaration=True, encoding="UTF-8")
+    for name, attribute in mapping.CLASSES[class_name].items():
+        if name not in properties:
+            continue
+        value = properties[name]
+        element = etree.SubElement(parent, _xwp(name))
+        if attribute.source == "geometry":
+            _geometry(element, value, srid, geometry_id)
+        elif attribute.source == "reference":
+            element.set(f"{{{XLINK_NAMESPACE}}}href", f"#GML_{value}")
+        elif attribute.source == "nested":
+            _attributes(etree.SubElement(element, _xwp(attribute.name)), attribute.name, value, srid, geometry_id)
+        elif attribute.uom is not None:
+            element.set("uom", value["uom"])
+            element.text = str(value["value"])
+        else:
+            element.text = str(value)
 
 
-def _pin_schema_link(path: Path) -> None:
-    """Point the schema location at the version written.
-
-    xplan-tools links ``xsd/waermeplan.xsd`` on ``main``, which is version
-    0.9.7 since 13.10.2026; a validator would load the wrong schema.
-    """
+def _geometry(parent, geometry, srid: int, geometry_id: str) -> None:
+    """A MultiPolygon as gml:MultiSurface or a MultiLineString as gml:MultiCurve."""
     from lxml import etree
 
-    tree = etree.parse(str(path))
-    root = tree.getroot()
-    attr = "{http://www.w3.org/2001/XMLSchema-instance}schemaLocation"
-    root.set(attr, root.get(attr, "").replace(
-        f"{SPEC_RAW}/xsd/waermeplan.xsd", f"{SPEC_RAW}/xsd/{mapping.SCHEMA_VERSION}/waermeplan.xsd"
-    ))
-    tree.write(str(path), pretty_print=True, xml_declaration=True, encoding="UTF-8")
+    areal = geometry.geom_type == "MultiPolygon"
+    multi = etree.SubElement(parent, _gml("MultiSurface" if areal else "MultiCurve"),
+                             {_gml("id"): geometry_id, "srsName": f"EPSG:{srid}"})
+    for i, part in enumerate(geometry.geoms):
+        member = etree.SubElement(multi, _gml("surfaceMember" if areal else "curveMember"))
+        element = etree.SubElement(member, _gml("Polygon" if areal else "LineString"),
+                                   {_gml("id"): f"{geometry_id}_{i}"})
+        if not areal:
+            _positions(element, part)
+            continue
+        part = orient(part)  # exterior counterclockwise, interiors clockwise
+        for name, rings in (("exterior", [part.exterior]), ("interior", part.interiors)):
+            for ring in rings:
+                _positions(etree.SubElement(etree.SubElement(element, _gml(name)), _gml("LinearRing")), ring)
+
+
+def _positions(parent, line) -> None:
+    from lxml import etree
+
+    coordinates = shapely.get_coordinates(line).ravel()
+    etree.SubElement(parent, _gml("posList")).text = " ".join(f"{c:.{COORDINATE_DECIMALS}f}" for c in coordinates)
 
 
 def validate_gml(path, schema_dir) -> list[str]:

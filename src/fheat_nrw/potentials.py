@@ -25,6 +25,7 @@ from fheat_eu.heat_sources import (
     distance_and_candidate,
     wastewater_columns,
 )
+from fheat_nrw.processing import real_block_ids
 
 #: GD NRW layer key → column of its "capacity" value
 GEOTHERMAL_COLUMNS = {
@@ -152,24 +153,25 @@ def merge_geothermal_layers(
 
 
 def _block_ids_from_buildings(blocks: gpd.GeoDataFrame, buildings: gpd.GeoDataFrame) -> pd.Series:
-    """Most frequent ``block_id`` of the buildings whose inner point lies in a block."""
+    """Most frequent ``block_id`` of the buildings whose inner point lies in a block.
+
+    Buildings without an id count too: the polygon around all blocks holds
+    hundreds of them and must not take the id of the few others in it.
+    """
     ids = pd.Series(pd.NA, index=blocks.index, dtype="string")
     if buildings is None or buildings.empty or cols.BLOCK_ID not in buildings.columns:
         return ids
-    known = buildings[buildings[cols.BLOCK_ID].notna()]
-    if known.empty:
-        return ids
     points = gpd.GeoDataFrame(
-        {"_block": known[cols.BLOCK_ID].astype("string").values},
-        geometry=known.geometry.representative_point().values,
-        crs=known.crs,
+        {"_block": buildings[cols.BLOCK_ID].astype("string").values},
+        geometry=buildings.geometry.representative_point().values,
+        crs=buildings.crs,
     )
     if points.crs != blocks.crs:
         points = points.to_crs(blocks.crs)
     joined = gpd.sjoin(points, blocks[["geometry"]], how="inner", predicate="within")
     if joined.empty:
         return ids
-    mode = joined.groupby("index_right")["_block"].agg(lambda s: s.value_counts().index[0])
+    mode = joined.groupby("index_right")["_block"].agg(lambda s: s.value_counts(dropna=False).index[0])
     ids.loc[mode.index] = mode.values
     return ids
 
@@ -181,6 +183,7 @@ def process_blocks(
 
     ``block_id`` comes from the source if it has one (NRW geodatabase),
     otherwise from the buildings inside the block (municipality shapefile).
+    The polygon of everything outside the blocks has none (``real_block_ids``).
     A block without values is ``not_assessed`` with NaN, a 0 stays 0.
     """
     missing = [field for field in BLOCK_FIELDS if field not in raw.columns]
@@ -191,6 +194,7 @@ def process_blocks(
         out[cols.BLOCK_ID] = raw[BLOCK_ID_FIELD].astype("string")
     else:
         out[cols.BLOCK_ID] = _block_ids_from_buildings(out, buildings)
+    out[cols.BLOCK_ID] = real_block_ids(out[cols.BLOCK_ID])
     for field, (column, factor) in BLOCK_FIELDS.items():
         out[column] = pd.to_numeric(raw[field], errors="coerce").astype("float64") * factor
     out[cols.BLOCK_POTENTIAL_STATUS] = np.where(

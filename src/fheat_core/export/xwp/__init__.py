@@ -1,14 +1,15 @@
 """XWaermeplan export of the F|Heat results (optional extra ``[xwp]``).
 
-A one-way adapter on xplan-tools, the library of the XLeitstelle: the
-mappers turn heat lines, networks, suitability polygons and the heated
-buildings into feature records, xplan-tools builds and checks the models
-and writes GML. Importing this package needs no xplan-tools; only
+A one-way adapter: the mappers turn heat lines, networks, planning
+areas and the heated buildings into feature records, the builder adds ids
+and references, the writer writes GML and checks it against the XSD of the
+XLeitstelle. Importing this package needs no lxml; only
 :func:`export_xwaermeplan` does.
 
     from fheat_core.export.xwp import XWPExportConfig, export_xwaermeplan
 
-    report = export_xwaermeplan(orch.state, XWPExportConfig(...), "output/waermeplan.gml")
+    report = export_xwaermeplan(orch.state, XWPExportConfig(...), "output/waermeplan.gml",
+                                schema_dir="xsd-1.0")
 
 Mapping, decisions and limits: ``docs/xwp_mapping.md``.
 """

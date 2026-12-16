@@ -1,25 +1,30 @@
-"""Feature records -> xplan-tools models and their collection.
+"""Feature records -> features with their ids and the references between them.
 
-Thin wrapper around xplan-tools: sets the ids and the references between
-plan, area and map features (the attributes with source "reference" in
-``mapping.CLASSES``) and lets xplan-tools check fields, code lists and
-references. Imports xplan-tools only when called.
+Sets what a record cannot know: the id of the feature, its geometry
+attribute and the attributes with source "reference" in
+``mapping.CLASSES``. The writer turns the features into GML.
 """
 from __future__ import annotations
 
 import uuid
-from typing import Sequence
-
-import shapely
+from dataclasses import dataclass
+from typing import Any, Sequence
 
 from fheat_core.export.xwp import mapping
 from fheat_core.export.xwp.config import XWPExportConfig
 from fheat_core.export.xwp.mappers import plan_key
-from fheat_core.export.xwp.report import Issue
 
 #: Namespace of the feature ids: uuid5(ID_NAMESPACE, "<RS>/<feature type>/<F|Heat key>")
 ID_NAMESPACE = uuid.uuid5(uuid.NAMESPACE_URL, "https://github.com/F-Heat/fheat/xwaermeplan")
-COORDINATE_DECIMALS = 3  # mm
+
+
+@dataclass
+class Feature:
+    """One XWaermeplan object; a reference is the id (UUID) of the object it points to."""
+
+    featuretype: str
+    id: uuid.UUID
+    properties: dict[str, Any]
 
 
 def feature_id(regional_key: str, featuretype: str, key: str) -> uuid.UUID:
@@ -41,32 +46,13 @@ def plan_id(config: XWPExportConfig) -> uuid.UUID:
     return uuid.uuid5(ID_NAMESPACE, f"{rs}/{mapping.PLAN}")
 
 
-def appschema():
-    from xplan_tools.model.base import Appschema
-
-    return Appschema.from_prefix(*mapping.APPSCHEMA)
-
-
-def build_collection(records: Sequence[dict], config: XWPExportConfig, srid: int):
-    """``(collection, issues)``: the xplan-tools BaseCollection, or None with the reasons.
-
-    Every record is validated on its own, so one run reports all invalid
-    features. In mode "fragment" the area refers to the municipality's plan,
-    which is not in the collection; xplan-tools rejects a collection with an
-    open mandatory reference, so it checks the references with a stand-in
-    for that plan and the collection is assembled without it.
-    """
-    from pydantic import ValidationError
-    from xplan_tools.model.base import BaseCollection
-
-    schema = appschema()
+def build_features(records: Sequence[dict], config: XWPExportConfig) -> list[Feature]:
+    """The features of ``records``; in mode "fragment" the area refers to a plan outside the file."""
     rs = config.resolved_regional_key
-    plan = plan_id(config)
     bereich = next(r for r in records if r["featuretype"] == mapping.AREA)
-    bereich_id = feature_id(rs, mapping.AREA, bereich["key"])
-    references = {"plan": plan, "area": bereich_id, "areas": [bereich_id]}
+    references = {"plan": plan_id(config), "area": feature_id(rs, mapping.AREA, bereich["key"])}
 
-    features, issues, seen = {}, [], set()
+    features, seen = [], set()
     for record in records:
         featuretype, key = record["featuretype"], record["key"]
         fid = feature_id(rs, featuretype, key)
@@ -75,34 +61,11 @@ def build_collection(records: Sequence[dict], config: XWPExportConfig, srid: int
             n += 1
             fid = feature_id(rs, featuretype, f"{key}#{n}")
         seen.add(fid)
-        data = {"id": fid, **record["properties"]}
+        properties = dict(record["properties"])
         if record["geometry"] is not None:
-            data[record["geometry_property"]] = {
-                "srid": srid,
-                "wkt": shapely.to_wkt(record["geometry"], rounding_precision=COORDINATE_DECIMALS, trim=True),
-            }
+            properties[record["geometry_property"]] = record["geometry"]
         for name, attribute in mapping.CLASSES[featuretype].items():
             if attribute.source == "reference":
-                data[name] = references[attribute.name]
-        try:
-            feature = schema.model_factory(featuretype).model_validate(data)
-        except ValidationError as exc:
-            issues.extend(
-                Issue("structure", f"{featuretype} {key}", f"{'.'.join(map(str, err['loc']))}: {err['msg']}")
-                for err in exc.errors()
-            )
-            continue
-        features[feature.id] = feature
-    if issues:
-        return None, issues
-
-    checked = features
-    if config.mode == "fragment":
-        checked = {**features, plan: schema.model_factory(mapping.PLAN).model_construct(id=plan)}
-    try:
-        collection = BaseCollection.from_features(checked, srid=srid, appschema=schema)
-    except ValueError as exc:
-        return None, [Issue("structure", None, str(exc))]
-    if config.mode == "fragment":
-        return BaseCollection.model_construct(features=features, srid=srid, appschema=schema), []
-    return collection, []
+                properties[name] = references[attribute.name]
+        features.append(Feature(featuretype, fid, properties))
+    return features

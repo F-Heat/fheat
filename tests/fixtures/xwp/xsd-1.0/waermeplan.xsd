@@ -1,13 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schema xmlns="http://www.w3.org/2001/XMLSchema"
         xmlns:gml="http://www.opengis.net/gml/3.2"
-        xmlns:xwp="http://www.xwaermeplan.de/0/9/6"
+        xmlns:sc="http://www.interactive-instruments.de/ShapeChange/AppInfo"
+        xmlns:xwp="http://www.xwaermeplan.de/1/0"
         elementFormDefault="qualified"
-        targetNamespace="http://www.xwaermeplan.de/0/9/6"
-        version="0.9.6">
+        targetNamespace="http://www.xwaermeplan.de/1/0"
+        version="1.0">
    <annotation>
       <documentation>Anwendungsschema XWärmeplan</documentation>
    </annotation>
+   <import namespace="http://www.interactive-instruments.de/ShapeChange/AppInfo"
+           schemaLocation="https://shapechange.net/resources/schema/ShapeChangeAppinfo.xsd"/>
    <import namespace="http://www.opengis.net/gml/3.2"
            schemaLocation="http://schemas.opengis.net/gml/3.2.1/gml.xsd"/>
    <!--XML Schema document created by ShapeChange - http://shapechange.net/-->
@@ -48,25 +51,11 @@
          </enumeration>
       </restriction>
    </simpleType>
-   <element name="WP_AnschlussGruenesMethan"
-            substitutionGroup="xwp:WP_Geometrieobjekt"
-            type="xwp:WP_AnschlussGruenesMethanType">
-      <annotation>
-         <documentation>Grundstück, das an einem bestehenden oder in Planung befindlichem Gasverteilernetz mit grünem Methan anliegt (WPG § 28 Abs. 1)</documentation>
-      </annotation>
-   </element>
-   <complexType name="WP_AnschlussGruenesMethanType">
-      <complexContent>
-         <extension base="xwp:WP_GeometrieobjektType">
-            <sequence/>
-         </extension>
-      </complexContent>
-   </complexType>
    <element name="WP_Anschlusszwang"
             substitutionGroup="xwp:WP_Geometrieobjekt"
             type="xwp:WP_AnschlusszwangType">
       <annotation>
-         <documentation>Gebiet oder Straßenabschnitt mit Anschluss- und Benutzungszwang aufgrund eines Satzungsbeschlusses entsprechend WPG Anlage 2 IV.</documentation>
+         <documentation>Gebiet oder Straßenabschnitt mit Anschluss- und Benutzungszwang aufgrund eines Satzungsbeschlusses entsprechend WPG Anlage 2 IV</documentation>
       </annotation>
    </element>
    <complexType name="WP_AnschlusszwangType">
@@ -86,18 +75,16 @@
             substitutionGroup="xwp:WP_Flaechenobjekt"
             type="xwp:WP_AusschlussgebietType">
       <annotation>
-         <documentation>Ausschlussgebiete entsprechend WPG Anlage 2 II</documentation>
+         <documentation>Ausschlussgebiet entsprechend WPG Anlage 2 II</documentation>
       </annotation>
    </element>
    <complexType name="WP_AusschlussgebietType">
       <complexContent>
          <extension base="xwp:WP_FlaechenobjektType">
             <sequence>
-               <element minOccurs="0"
-                        name="artSchutzgebiet"
-                        type="xwp:WP_SchutzgebietTypType">
+               <element name="artSchutzgebiet" type="xwp:WP_SchutzgebietTypType">
                   <annotation>
-                     <documentation>Art des Ausschlussgebiets</documentation>
+                     <documentation>Art des Schutzgebiets. Wenn Ausschluss kein Schutzgebiet betrifft, Wert 9000 eintragen und sonstigerAusschluss belegen.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="sonstigerAusschluss" type="string">
@@ -109,84 +96,116 @@
          </extension>
       </complexContent>
    </complexType>
-   <simpleType name="WP_BaualtersklasseType">
+   <simpleType name="WP_BaualtersklasseJZType">
       <annotation>
-         <documentation>Aufzählung von Baualtersklassen</documentation>
+         <documentation>Aufzählung von Baualtersklassen gemäß Mikrozensus 2022 (Baujahr Jahrzehnte)</documentation>
       </annotation>
       <restriction base="string">
-         <enumeration value="1000">
-            <annotation>
-               <documentation>bis 1949 (Oberkategorie)</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="10001">
+         <enumeration value="1100">
             <annotation>
                <documentation>vor 1919</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="10002">
+         <enumeration value="2100">
             <annotation>
                <documentation>1919 bis 1949</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="2000">
-            <annotation>
-               <documentation>1950 bis 1969 (Oberkategorie)</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="20001">
+         <enumeration value="3100">
             <annotation>
                <documentation>1950 bis 1959</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="20002">
+         <enumeration value="3200">
             <annotation>
                <documentation>1960 bis 1969</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="3000">
-            <annotation>
-               <documentation>1970 bis 1989 (Oberkategorie)</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="30001">
+         <enumeration value="3300">
             <annotation>
                <documentation>1970 bis 1979</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="30002">
+         <enumeration value="3400">
             <annotation>
                <documentation>1980 bis 1989</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="4000">
-            <annotation>
-               <documentation>1990 bis 2015 (Oberkategorie)</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="40001">
+         <enumeration value="3500">
             <annotation>
                <documentation>1990 bis 1999</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="40002">
+         <enumeration value="4100">
             <annotation>
                <documentation>2000 bis 2009</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="40003">
+         <enumeration value="4200">
             <annotation>
                <documentation>2010 bis 2015</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="5000">
+         <enumeration value="4300">
             <annotation>
                <documentation>ab 2016</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="9999">
+         <enumeration value="9998">
             <annotation>
-               <documentation>unbekannt</documentation>
+               <documentation>Baualter unbekannt</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <simpleType name="WP_BaualtersklasseMZType">
+      <annotation>
+         <documentation>Aufzählung von Baualtersklassen gemäß Mikrozensus 2022 (Mikrozensus-Klassen)</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>vor 1919</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>1919 bis 1948</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>1949 bis 1978</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>1979 bis 1990</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5000">
+            <annotation>
+               <documentation>1991 bis 2000</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="6000">
+            <annotation>
+               <documentation>2001 bis 2010</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="7000">
+            <annotation>
+               <documentation>2011 bis 2019</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="8000">
+            <annotation>
+               <documentation>ab 2020</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9998">
+            <annotation>
+               <documentation>Baualter unbekannt</documentation>
             </annotation>
          </enumeration>
       </restriction>
@@ -196,7 +215,7 @@
             substitutionGroup="xwp:WP_Flaechenobjekt"
             type="xwp:WP_BaublockType">
       <annotation>
-         <documentation>Abstrakte Oberklasse für alle baublockbezogene WP-Fachobjekte. Gemäß WPG § 3 ist "Baublock" ein Gebäude oder mehrere Gebäude oder Liegenschaften, das oder die von mehreren oder sämtlichen Seiten von Straßen, Schienen oder sonstigen natürlichen oder baulichen Grenzen umschlossen und für die Zwecke der Wärmeplanung als zusammengehörig zu betrachten ist oder sind.</documentation>
+         <documentation>Abstrakte Oberklasse für alle baublockbezogenen WP-Fachobjekte. Gemäß WPG § 3 ist "Baublock" ein Gebäude oder mehrere Gebäude oder Liegenschaften, das oder die von mehreren oder sämtlichen Seiten von Straßen, Schienen oder sonstigen natürlichen oder baulichen Grenzen umschlossen und für die Zwecke der Wärmeplanung als zusammengehörig zu betrachten ist oder sind.</documentation>
       </annotation>
    </element>
    <complexType abstract="true" name="WP_BaublockType">
@@ -216,14 +235,23 @@
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_BaujahrAngabenType">
       <annotation>
-         <documentation>Datentyp zur Erfassung von Baujahren über Baualtersklassen</documentation>
+         <documentation>Anteil der Gebäude eines Baublocks nach Baujahr, wahlweise gruppiert nach Jahrzehnten (JZ) oder nach Baujahresklassen des Zensus (MZ)</documentation>
       </annotation>
    </element>
    <complexType name="WP_BaujahrAngabenType">
       <sequence>
-         <element name="baualtersklasse" type="xwp:WP_BaualtersklasseType">
+         <element minOccurs="0"
+                  name="baualtersklasseJZ"
+                  type="xwp:WP_BaualtersklasseJZType">
             <annotation>
-               <documentation>Baualtersklasse der Gebäude</documentation>
+               <documentation>Baualtersklasse der Gebäude (Baujahr-Jahrzehnte)</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0"
+                  name="baualtersklasseMZ"
+                  type="xwp:WP_BaualtersklasseMZType">
+            <annotation>
+               <documentation>Baualtersklasse der Gebäude (Mikrozensus-Klassen)</documentation>
             </annotation>
          </element>
          <element name="anteil" type="gml:MeasureType">
@@ -238,6 +266,68 @@
          <element ref="xwp:WP_BaujahrAngaben"/>
       </sequence>
    </complexType>
+   <element name="WP_Bedarfsreduktion"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_BedarfsreduktionType">
+      <annotation>
+         <documentation>Reduktion des Wärmebedarfs für Gebäude zwischen Basisjahr und Zieljahr</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_BedarfsreduktionType">
+      <sequence>
+         <element name="nutzung" type="xwp:WP_GebaeudenutzungType">
+            <annotation>
+               <documentation>Nutzung der Gebäude, auf die sich die Reduktionsangaben des Eintrags beziehen</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="reduktion" type="gml:MeasureType">
+            <annotation>
+               <documentation>Absolute Reduktion des Wärmeverbrauchs bzw. Wärmebedarfs der Gebäude der angegebenen Nutzung im Betrachtungsgebiet zwischen Basisjahr und Zieljahr, resultierend aus Effizienzmaßnahmen, soweit sie an der gewählten Bilanzgrenze wirken. Die Reduktion wird als positiver Wert angegeben.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="reduktionRelativ" type="gml:MeasureType">
+            <annotation>
+               <documentation>Relative Reduktion des Wärmebedarfs als positiver Wert</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_BedarfsreduktionPropertyType">
+      <sequence>
+         <element ref="xwp:WP_Bedarfsreduktion"/>
+      </sequence>
+   </complexType>
+   <element name="WP_BedarfsreduktionGesamt"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_BedarfsreduktionGesamtType">
+      <annotation>
+         <documentation>Wärmebedarfsreduktion von Gebäuden bezogen auf Bilanzgrenze und Nutzung</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_BedarfsreduktionGesamtType">
+      <sequence>
+         <element name="bilanzgrenze" type="xwp:WP_BilanzgrenzeType">
+            <annotation>
+               <documentation>Bilanzgrenze, auf die sich die angegebene Reduktion des Wärmeverbrauchs bzw. Wärmebedarfs bezieht</documentation>
+            </annotation>
+         </element>
+         <element name="nutzung" type="xwp:WP_GebaeudenutzungType">
+            <annotation>
+               <documentation>Gebäudenutzung, für die die Reduktion angegeben wird. Möglich sind die Angabe für alle Gebäude gesamt sowie eine getrennte Angabe für Wohn- und Nichtwohngebäude.</documentation>
+            </annotation>
+         </element>
+         <element name="reduktion" type="gml:MeasureType">
+            <annotation>
+               <documentation>Absolute Reduktion des Wärmeverbrauchs bzw. Wärmebedarfs der Gebäude der angegebenen Nutzung im Betrachtungsgebiet zwischen Basisjahr und Zieljahr, resultierend aus Effizienzmaßnahmen, soweit sie an der gewählten Bilanzgrenze wirken. Die Reduktion wird als positiver Wert angegeben.</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_BedarfsreduktionGesamtPropertyType">
+      <sequence>
+         <element ref="xwp:WP_BedarfsreduktionGesamt"/>
+      </sequence>
+   </complexType>
    <element abstract="true"
             name="WP_BeplantesTeilgebiet"
             substitutionGroup="xwp:WP_Flaechenobjekt"
@@ -249,13 +339,7 @@
    <complexType abstract="true" name="WP_BeplantesTeilgebietType">
       <complexContent>
          <extension base="xwp:WP_FlaechenobjektType">
-            <sequence>
-               <element minOccurs="0" name="istVerkuerzteWaermeplanung" type="boolean">
-                  <annotation>
-                     <documentation>Teilgebiet, für das eine verkürzte Wärmeplanung gemäß § 14 Abs. 4 WPG durchgeführt wurde = true</documentation>
-                  </annotation>
-               </element>
-            </sequence>
+            <sequence/>
          </extension>
       </complexContent>
    </complexType>
@@ -263,7 +347,7 @@
             substitutionGroup="gml:AbstractFeature"
             type="xwp:WP_BereichType">
       <annotation>
-         <documentation>Diese Klasse modelliert einen Bereich eines Wärmeplans, z.B. einen räumlichen oder sachlichen Teilbereich. Im Fall eines gemeinsamen Wärmeplans dienen Bereiche der gesonderten Darstellung der Ergebnisse für jede Gemeinde. Bei einer getrennten Darstellung einer gemeinsam durchgeführten Planung können die Gemeindeflächen der Partner als Bereiche vermerkt werden.</documentation>
+         <documentation>Diese Klasse modelliert einen Bereich eines Wärmeplans, z.B. einen räumlichen oder sachlichen Teilbereich. Im Fall eines gemeinsamen Wärmeplans können Bereiche der gesonderten Darstellung der Ergebnisse für jede Gemeinde dienen. Alle von WP_Objekt abgeleiteten Objektarten referenzieren genau einen WP_Bereich.</documentation>
       </annotation>
    </element>
    <complexType name="WP_BereichType">
@@ -282,14 +366,14 @@
                </element>
                <element minOccurs="0" name="bedeutung" type="string">
                   <annotation>
-                     <documentation>Detaillierte Erklärung der semantischen Bedeutung eines Bereiches</documentation>
+                     <documentation>Detaillierte Erklärung der semantischen Bedeutung eines Bereichs</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
                         name="geltungsbereich"
                         type="gml:MultiSurfacePropertyType">
                   <annotation>
-                     <documentation>Räumliche Abgrenzung des Bereiches</documentation>
+                     <documentation>Optionale räumliche Abgrenzung des Bereichs. Der Geltungsbereich soll nur belegt werden, wenn er vom Geltungsbereich von WP_Plan (raeumlicherGeltungsbereich) abweicht. Wird geltungsbereich nicht belegt, gilt raeumlicherGeltungsbreich von WP_Plan auch für WP_Bereich.</documentation>
                   </annotation>
                </element>
                <element name="gehoertZuPlan" type="gml:ReferenceType">
@@ -309,7 +393,7 @@
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_BetrachtungszeitpunktType">
       <annotation>
-         <documentation>Datentyp zur Erfassung Betrachtungszeipunktes</documentation>
+         <documentation>Differenzierung von Betrachtungszeitpunkten</documentation>
       </annotation>
    </element>
    <complexType name="WP_BetrachtungszeitpunktType">
@@ -319,7 +403,7 @@
                <documentation>Art des Zeitpunktes</documentation>
             </annotation>
          </element>
-         <element name="jahr" type="string">
+         <element name="jahr" type="integer">
             <annotation>
                <documentation>Jahr</documentation>
             </annotation>
@@ -331,6 +415,28 @@
          <element ref="xwp:WP_Betrachtungszeitpunkt"/>
       </sequence>
    </complexType>
+   <simpleType name="WP_BilanzgrenzeType">
+      <annotation>
+         <documentation>Bilanzgrenze, auf die sich eine Wärmeverbrauchs- bzw. Wärmebedarfsangabe oder eine darauf bezogene Größe bezieht</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Wärme, die am Verbraucher im Gebäude tatsächlich benötigt wird (z. B. für Raumwärme, Warmwasser).</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Wärme, die der Wärmeerzeuger an das Gebäude abgibt, einschließlich der Verluste in Verteilung, Speicherung und Übergabe.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Energie, die dem Wärmeerzeuger des Gebäudes zugeführt wird. Sie enthält zusätzlich die Verluste der Wärmeerzeugung.</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
    <element name="WP_Eignungspruefung"
             substitutionGroup="xwp:WP_Flaechenobjekt"
             type="xwp:WP_EignungspruefungType">
@@ -344,23 +450,27 @@
             <sequence>
                <element minOccurs="0" name="istUngeeignetWaermenetz" type="boolean">
                   <annotation>
-                     <documentation>Das  beplante Gebiet oder Teilgebiet eignet sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wärmenetz = true</documentation>
+                     <documentation>Gebiet eignet sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wärmenetz = true</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="istUngeeignetWasserstoffnetz" type="boolean">
                   <annotation>
-                     <documentation>Das beplante Gebiet oder Teilgebiet eignet sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wasserstoffnetz = true</documentation>
+                     <documentation>Gebiet eignet sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wasserstoffnetz = true</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="istVerkuerzteWaermeplanung" type="boolean">
                   <annotation>
-                     <documentation>Für das Gebiet oder Teilgebiet, das sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wärmenetz oder ein Wasserstoffnetz eignet, wird eine verkürzte Wärmeplanung durchgeführt = true. &#xD;
-In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "true" gesetzt und in "versorgungsart" als voraussichtliches Gebiet für die dezentrale Wärmeversorgung definiert.</documentation>
+                     <documentation>Für das sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wärmenetz oder ein Wasserstoffnetz eignende Gebiet wird eine verkürzte Wärmeplanung durchgeführt = true</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="istVerzichtWaermeplanung" type="boolean">
                   <annotation>
-                     <documentation>Für das beplante Gebiet oder Teilgebiet, dessen Wärmeversorgung vollständig oder nahezu vollständig auf erneuerbaren Energien, unvermeidbarer Abwärme oder einer Kombination hieraus beruht, wird auf die Durchführung einer Wärmeplanung verzichtet = true</documentation>
+                     <documentation>Für das Gebiet, dessen Wärmeversorgung vollständig oder nahezu vollständig auf erneuerbaren Energien, unvermeidbarer Abwärme oder einer Kombination hieraus beruht, wird auf die Durchführung einer Wärmeplanung verzichtet = true</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="hatPotenzialKaeltenetz" type="boolean">
+                  <annotation>
+                     <documentation>In dem beplanten Gebiet oder Teilgebiet besteht eine für ein Kältenetz geeignete Siedlungs- und/oder Kundenstruktur  = true</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -369,7 +479,7 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
    </complexType>
    <simpleType name="WP_EignungsstufeType">
       <annotation>
-         <documentation>Liste der Eingungsstufen</documentation>
+         <documentation>Liste der Eigungsstufen</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
@@ -394,7 +504,7 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
          </enumeration>
          <enumeration value="5000">
             <annotation>
-               <documentation>Keine Aussage notwendig oder möglich (entweder vereinfachtes Verfahren durchgeführt oder Vesorgungsart Prüfgebiet)</documentation>
+               <documentation>Keine Aussage möglich (für versorgungsart = 4000)</documentation>
             </annotation>
          </enumeration>
       </restriction>
@@ -403,7 +513,7 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_EndenergieAngabenType">
       <annotation>
-         <documentation>Datentyp für die Erfassung der jährlichen Endenergie der gesamten Wärmeversorgung nach Energieträgern und Sektoren</documentation>
+         <documentation>Jährliche Endenergie der gesamten Wärmeversorgung nach Energieträgern und Sektoren</documentation>
       </annotation>
    </element>
    <complexType name="WP_EndenergieAngabenType">
@@ -445,37 +555,11 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
          <element ref="xwp:WP_EndenergieAngaben"/>
       </sequence>
    </complexType>
-   <element name="WP_EndenergieEnergietraeger"
-            substitutionGroup="gml:AbstractObject"
-            type="xwp:WP_EndenergieEnergietraegerType">
-      <annotation>
-         <documentation>Datentyp zur Erfassung der jährlichen Endenergie einzelner Energieträger</documentation>
-      </annotation>
-   </element>
-   <complexType name="WP_EndenergieEnergietraegerType">
-      <sequence>
-         <element name="energietraeger" type="xwp:WP_EnergietraegerType">
-            <annotation>
-               <documentation>Energieträger</documentation>
-            </annotation>
-         </element>
-         <element name="endenergie" type="gml:MeasureType">
-            <annotation>
-               <documentation>Endenergieverbrauch/-bedarf Innerhalb eines Jahres</documentation>
-            </annotation>
-         </element>
-      </sequence>
-   </complexType>
-   <complexType name="WP_EndenergieEnergietraegerPropertyType">
-      <sequence>
-         <element ref="xwp:WP_EndenergieEnergietraeger"/>
-      </sequence>
-   </complexType>
    <element name="WP_EndenergieSektor"
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_EndenergieSektorType">
       <annotation>
-         <documentation>Datentyp zur Erfassung Erfassung der jährlichen Endenergie der Wärmeversorgung nach Sektoren</documentation>
+         <documentation>Jährliche Endenergie der Wärmeversorgung nach Sektoren</documentation>
       </annotation>
    </element>
    <complexType name="WP_EndenergieSektorType">
@@ -525,10 +609,10 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
             <sequence>
                <element minOccurs="0" name="waermeMenge" type="gml:MeasureType">
                   <annotation>
-                     <documentation>Jährlicher Wärmebedarf oder Wärmeverbrauch  aller Objekte, die einem Baublock zugeordnet sind (Erzeugernutzwärme)</documentation>
+                     <documentation>Jährlicher Wärmebedarf oder Wärmeverbrauch aller Objekte, die einem Baublock zugeordnet sind (Erzeugernutzwärme)</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="waermeDichte" type="gml:MeasureType">
+               <element name="waermeDichte" type="gml:MeasureType">
                   <annotation>
                      <documentation>Wärmeverbrauch oder Wärmebedarf pro Hektar und Jahr (Erzeugernutzwärme)</documentation>
                   </annotation>
@@ -536,16 +620,16 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
                <element maxOccurs="unbounded"
                         minOccurs="0"
                         name="eeNachEnergietraeger"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
+                        type="xwp:WP_EnergietraegerMengePropertyType">
                   <annotation>
-                     <documentation>Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</documentation>
+                     <documentation>Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger, einschließlich Umweltwärme. Leitungsgebundene Wärme wird hier über die Energieträger erfasst, mit denen sie erzeugt wird. Liegen dazu keine Angaben vor (z. B. nur Verbrauchsdaten zur Fernwärme), wird sie stattdessen im Attribut eeNachVersorgungsart erfasst. Dann ist eeNachEnTrEnthaeltLeitungsgebWaerme auf false zu setzen.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
                         name="eeNachEnTrEnthaeltLeitungsgebWaerme"
                         type="boolean">
                   <annotation>
-                     <documentation>Im Attribut eeNachEnergietraeger ist leitungsgebundene Wärme erfasst = true. Leitungsgebunde Wärme ist auf Baublockebene nicht in Energieträger aufgeschlüsselt = false.</documentation>
+                     <documentation>Im Attribut eeNachEnergietraeger ist leitungsgebundene Wärme erfasst = true. Leitungsgebundene Wärme ist auf Baublockebene nicht in Energieträger aufgeschlüsselt = false.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
@@ -553,12 +637,6 @@ In WP_Waermeversorgungsgebiet wird Attribut "istVerkuerzteWaermeplanung" auf "tr
                         type="xwp:WP_WaermeversorgungArtPropertyType">
                   <annotation>
                      <documentation>Jährlicher Endenergieverbrauch/-bedarf für Wärme nach Versorgungsart dezentral und leitungsgebunden</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="enthaeltProzesswaermeGHD" type="boolean">
-                  <annotation>
-                     <documentation>Daten zur Wärme und Endenergie enthalten die Prozesswärme aus dem Gebäudesektor GHD = true.&#xD;
-Annahme: Prozesswärme der Industrie wird über WP_Grossverbraucher erfasst.</documentation>
                   </annotation>
                </element>
                <element maxOccurs="unbounded"
@@ -576,7 +654,17 @@ Annahme: Prozesswärme der Industrie wird über WP_Grossverbraucher erfasst.</do
                </element>
                <element minOccurs="0" name="refWaermeNetzID" type="string">
                   <annotation>
-                     <documentation>ID des Wärmenetzes, zum dem der Baublock gehört, siehe WP_Waermenetz</documentation>
+                     <documentation>Kennung des Wärmenetzes, das den Baublock versorgt. Verweis auf WP_Waermenetz/netzID.</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="kaelteMenge" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Jährlicher Kältebedarf oder Kälteverbrauch aller Objekte, die einem Baublock zugeordnet sind, sofern die Eignung für ein Kältenetz geprüft wird (Nutzernergie Kälte).</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="kaelteDichte" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Kälteverbrauch oder Kältebedarf pro Hektar und Jahr, sofern die Eignung für ein Kältenetz geprüft wird (Nutzenerige Kälte).</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -587,7 +675,7 @@ Annahme: Prozesswärme der Industrie wird über WP_Grossverbraucher erfasst.</do
             substitutionGroup="xwp:WP_Flaechenobjekt"
             type="xwp:WP_EnergieRasterType">
       <annotation>
-         <documentation>Informationen zum Wärmebedarf in einer 100 mal 100 Meter Rasterdarstellung</documentation>
+         <documentation>Informationen zum Wärmebedarf und den Energieträgern in einer 100 mal 100 Meter Rasterdarstellung</documentation>
       </annotation>
    </element>
    <complexType name="WP_EnergieRasterType">
@@ -599,22 +687,17 @@ Annahme: Prozesswärme der Industrie wird über WP_Grossverbraucher erfasst.</do
                      <documentation>ID der Rasterzelle</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="waermeMenge" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Jährlicher Wärmeverbrauch oder Wärmebedarf aller Objekte, die der Rasterzelle zugeordnet sind (Erzeugernutzwärme)</documentation>
-                  </annotation>
-               </element>
                <element minOccurs="0" name="waermeDichte" type="gml:MeasureType">
                   <annotation>
                      <documentation>Wärmedichte pro Rasterzelle und Jahr (Erzeugernutzwärme)</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
                         name="eeNachEnergietraeger"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
+                        type="xwp:WP_EnergietraegerMengeRasterPropertyType">
                   <annotation>
-                     <documentation>"Anteile der Energieträger an der Wärmeversorgung von Wohngebäuden oder von Wohngebäuden und Nichtwohngebäuden pro Rasterzelle und Jahr"&#xD;
-Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</documentation>
+                     <documentation>Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -623,22 +706,47 @@ Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</docu
    </complexType>
    <simpleType name="WP_EnergiebedarfArtType">
       <annotation>
-         <documentation>Arten von Energieverbrauch durch große Abnehmer</documentation>
+         <documentation>Art des Bedarfs, für den ein Großverbraucher leitungsgebunden bezogene Energie einsetzt oder Wärme abführt: Wärme, Kälte oder stoffliche Nutzung.</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
             <annotation>
-               <documentation>Wärme</documentation>
+               <documentation>Wärmebedarf für Produktions- und Verfahrensprozesse (z. B. Dampf, Heißwasser, Trocknung)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="2000">
             <annotation>
-               <documentation>Kälte</documentation>
+               <documentation>Kältebedarf als Teil eines Produktionsprozesses (z. B. Lebensmittelindustrie, Chemie, Kühl- und Tiefkühllager)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="3000">
             <annotation>
-               <documentation>Wärme und Kälte</documentation>
+               <documentation>Wärmebedarf für Raumwärme und Warmwasser in Gebäuden des Großverbrauchers (z.B. Krankenhäuser).</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>Kältebedarf für Raumkühlung (Klimatisierung) in Gebäuden des Großverbrauchers</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5000">
+            <annotation>
+               <documentation>Abzuführende Wärme der IT-Systeme eines Rechenzentrums. Verhält sich wie Prozesskälte (ganzjährig, konstant) und ist zugleich ein Abwärmepotenzial</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="6000">
+            <annotation>
+               <documentation>Einsatz der leitungsgebunden bezogenen Energie als Rohstoff oder Einsatzstoff (z.B. Wasserstoff oder Erdgas in der Chemie). Es entsteht kein Wärmebedarf.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="7000">
+            <annotation>
+               <documentation>Energieeinsatz, bei dem die Aufteilung auf Wärmeerzeugung und stoffliche Nutzung nicht bekannt ist. Nur zu verwenden, wenn eine Trennung nicht belastbar geschätzt werden kann.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9999">
+            <annotation>
+               <documentation>Bedarf, der keiner anderen Bedarfsart zugeordnet werden kann.</documentation>
             </annotation>
          </enumeration>
       </restriction>
@@ -661,7 +769,7 @@ Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</docu
                </element>
                <element minOccurs="0" name="regionalSchluessel" type="string">
                   <annotation>
-                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde (Attribut istGemeinsamerWaermeplan = true)</documentation>
+                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde. Nur erforderlich bei separater Erfassung eines gemeinsamen Wärmeplans.</documentation>
                   </annotation>
                </element>
                <element name="betrachtungszeitpunkt"
@@ -687,7 +795,7 @@ Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</docu
                <element maxOccurs="unbounded"
                         minOccurs="0"
                         name="eeLeitungsgebWaermeNachEnergietraeger"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
+                        type="xwp:WP_EnergietraegerMengePropertyType">
                   <annotation>
                      <documentation>Jährliche Endenergie der leitungsgebundenen Wärmeversorgung nach Energieträgern</documentation>
                   </annotation>
@@ -695,14 +803,17 @@ Jährlicher Endenergieverbrauch oder -bedarf für Wärme je Energieträger</docu
                <element maxOccurs="unbounded"
                         minOccurs="0"
                         name="eeGasnetzNachEnergietraeger"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
+                        type="xwp:WP_EnergietraegerMengePropertyType">
                   <annotation>
                      <documentation>Jährliche Endenergie aus Gasnetzen nach Energieträgern</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="eeGesamtGebaeude" type="gml:MeasureType">
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
+                        name="waermeverbrauchBedarfGebaeude"
+                        type="xwp:WP_GebauedeWaermePropertyType">
                   <annotation>
-                     <documentation>Endenergie der Wärmeversorgung von Gebäuden gesamt</documentation>
+                     <documentation>Wärmeverbrauch bzw. Wärmebedarf der Gebäude, differenziert nach Bilanzgrenze und optional nach Wohn- und Nichtwohngebäuden. Die Bilanzgrenze entspricht derjenigen, die in WP_PotenzialanalyseAggregiert im Attribut waermebedarfsreduktionGebaeude verwendet wird.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="eeGesamtProzesse" type="gml:MeasureType">
@@ -728,21 +839,33 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                         name="thgEmissionenNachEnergietraeger"
                         type="xwp:WP_TreibhausgasemissionenPropertyType">
                   <annotation>
-                     <documentation>Jährliche Emission von Treibhausgasen im Sinne von § 2 Nummer 1 des Bundes-Klimaschutzgesetzes der gesamten Wärmeversorgung des beplanten Gebiets in Tonnen Kohlendioxid-Äquivalent</documentation>
+                     <documentation>Jährliche Emission von Treibhausgasen aufgeschlüsselt nach Energieträgern</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
                         name="thgEmissionenNachEnergiesektor"
                         type="xwp:WP_TreibhausgasemissionenSektorPropertyType">
                   <annotation>
-                     <documentation>Jährliche Emission von Treibhausgasen im Sinne von § 2 Nummer 1 des Bundes-Klimaschutzgesetzes der gesamten Wärmeversorgung des beplanten Gebiets in Tonnen Kohlendioxid-Äquivalent</documentation>
+                     <documentation>Jährliche Emission von Treibhausgasen aufgeschlüsselt für die Sektoren</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0"
+                        name="thgEmissionenLeitungsgebWaerme"
+                        type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Jährliche Emission von Treibhausgasen der leitungsgebundenen Wärmeversorgung</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="thgEmissionenGasnetz" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Jährliche Emission von Treibhausgasen, die dem Gasnetz zugeordnet werden</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
                         name="territorialerEmissionsfaktorStrom"
                         type="gml:MeasureType">
                   <annotation>
-                     <documentation>Territorialer Emissionsfaktor der lokalen Stromerzeugung, der anstelle des Bundesstrommix in die THG-Bilanz eingehen kann.</documentation>
+                     <documentation>Territorialer Emissionsfaktor der lokalen Stromerzeugung, der anstelle des Bundesstrommix in die THG-Bilanz eingehen kann</documentation>
                   </annotation>
                </element>
                <element name="gehoertZuPlan" type="gml:ReferenceType">
@@ -757,38 +880,11 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </extension>
       </complexContent>
    </complexType>
-   <simpleType name="WP_EnergieeinsatzArtType">
-      <annotation>
-         <documentation>Arten von Energieeinsatzes durch große Abnehmer</documentation>
-      </annotation>
-      <restriction base="string">
-         <enumeration value="1000">
-            <annotation>
-               <documentation>Großverbrauch von Wärme und/oder Kälte</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="2000">
-            <annotation>
-               <documentation>Großverbrauch Gas für stoffliche Zwecke</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="3000">
-            <annotation>
-               <documentation>Großverbrauch von Wärme/Kälte und Gas für stoffliche Zwecke</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="9999">
-            <annotation>
-               <documentation>Unbekannt</documentation>
-            </annotation>
-         </enumeration>
-      </restriction>
-   </simpleType>
    <element name="WP_Energieeinsparpotenzialgebiet"
             substitutionGroup="xwp:WP_BeplantesTeilgebiet"
             type="xwp:WP_EnergieeinsparpotenzialgebietType">
       <annotation>
-         <documentation>Gebiet, für das ein erhöhtes Energieeinsparpotenzial nach § 18 Absatz 5 vorliegt, entsprechend WPG Anlage 2 IV.</documentation>
+         <documentation>Gebiet, für das ein erhöhtes Energieeinsparpotenzial nach § 18 Absatz 5 vorliegt, entsprechend WPG Anlage 2 IV und VIII.1</documentation>
       </annotation>
    </element>
    <complexType name="WP_EnergieeinsparpotenzialgebietType">
@@ -825,51 +921,24 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="xwp:WP_Flaechenobjekt"
             type="xwp:WP_EnergieeinsparungGebaeudeType">
       <annotation>
-         <documentation>Raumbezogenes Potenzial zur Energieeinsparung durch Wärmebedarfsreduktion in Gebäuden entsprechend WPG Anlage 2 II.</documentation>
+         <documentation>Raumbezogenes Potenzial zur Energieeinsparung durch Wärmebedarfsreduktion in Gebäuden entsprechend WPG Anlage 2 II.&#xD;
+Angaben zur voraussichtliche Reduktion des Wärmebedarfs der Gebäude zwischen Basisjahr und Zieljahr.</documentation>
       </annotation>
    </element>
    <complexType name="WP_EnergieeinsparungGebaeudeType">
       <complexContent>
          <extension base="xwp:WP_FlaechenobjektType">
             <sequence>
-               <element minOccurs="0" name="waermebedarfsreduktion" type="gml:MeasureType">
+               <element name="bilanzgrenze" type="xwp:WP_BilanzgrenzeType">
                   <annotation>
-                     <documentation>Absolute Reduktion des Wärmebedarfs (Erzeugernutzwärme) im Betrachtungsgebiet zwischen Basisjahr und Zieljahr, resultierend aus Effizienzmaßnahmen an Gebäudehülle und Anlagentechnik/Verteilung), unabhängig von einem Wechsel des Wärmeerzeugers.</documentation>
+                     <documentation>Bilanzgrenze der Reduktionsangaben</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
-                        name="waermebedarfsreduktionRelativ"
-                        type="gml:MeasureType">
+               <element maxOccurs="unbounded"
+                        name="bedarfsreduktion"
+                        type="xwp:WP_BedarfsreduktionPropertyType">
                   <annotation>
-                     <documentation>Relative Reduktion des Wärmebedarfs (Erzeugernutzwärme) im Betrachtungsgebiet zwischen Basisjahr und Zieljahr, resultierend aus Effizienzmaßnahmen an Gebäudehülle und Anlagentechnik/Verteilung), unabhängig von einem Wechsel des Wärmeerzeugers.</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="neWaermebedarfsreduktion"
-                        type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Absolute Reduktion der Nutzenergie für Raumwärme und Trinkwarmwasser im Betrachtungsgebiet zwischen Basisjahr und Zieljahr, resultierend aus energetischer Sanierung der Gebäudehülle, unabhängig von Anlagentechnik und Wärmeerzeuger.</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="neWaermebedarfsreduktionRelativ"
-                        type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Relative Reduktion des Nutzenergie für Raumwärme und Trinkwarmwasser im Betrachtungsgebiet zwischen Basisjahr und Zieljahr, resultierend aus energetischer Sanierung der Gebäudehülle, unabhängig von Anlagentechnik und Wärmeerzeuger.</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="eeWaermebedarfsreduktion"
-                        type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Absolute Reduktion es Endenergiebedarfs im Betrachtungsgebiet zwischen Basisjahr und Zieljahr. Enthält zusätzlich zur Wärmebedarfsreduktion den Effekt aus einem Wechsel des Wärmeerzeugers.</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="eeWaermebedarfsreduktionRelativ"
-                        type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Absolute Reduktion es Endenergiebedarfs im Betrachtungsgebiet zwischen Basisjahr und Zieljahr. Enthält zusätzlich zur Wärmebedarfsreduktion den Effekt aus einem Wechsel des Wärmeerzeugers.</documentation>
+                     <documentation>Reduktion des Wärmebedarfs</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -953,15 +1022,20 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
          <enumeration value="31001">
             <annotation>
+               <documentation>Feste Biomasse (inkl. Altholz)</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="310011">
+            <annotation>
                <documentation>Feste Biomasse ohne Altholz</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="31002">
+         <enumeration value="310012">
             <annotation>
                <documentation>Altholz</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="31003">
+         <enumeration value="31002">
             <annotation>
                <documentation>Flüssige Biomasse</documentation>
             </annotation>
@@ -1038,7 +1112,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
          <enumeration value="60002">
             <annotation>
-               <documentation>Strom für Betrieb von Direktheizungen</documentation>
+               <documentation>Strom zum Betrieb von Direktheizungen</documentation>
             </annotation>
          </enumeration>
          <enumeration value="7100">
@@ -1123,7 +1197,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
          <enumeration value="9990">
             <annotation>
-               <documentation>Sonstige Energieträger (Oberkategorie)</documentation>
+               <documentation>Sonstige Energieträger (Oberkategorie). Ein Eintrag kann bedeuten: a) Nicht in der Enumeration enthaltene Energieträger b) Summe der nicht genannten bzw. einzeln aufgeführten Energieträger</documentation>
             </annotation>
          </enumeration>
          <enumeration value="99901">
@@ -1138,18 +1212,153 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
       </restriction>
    </simpleType>
+   <element name="WP_EnergietraegerMenge"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_EnergietraegerMengeType">
+      <annotation>
+         <documentation>Jährliche Endenergie je Energieträger</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_EnergietraegerMengeType">
+      <sequence>
+         <element name="energietraeger" type="xwp:WP_EnergietraegerType">
+            <annotation>
+               <documentation>Energieträger</documentation>
+            </annotation>
+         </element>
+         <element name="endenergie" type="gml:MeasureType">
+            <annotation>
+               <documentation>Endenergieverbrauch/-bedarf innerhalb eines Jahres</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_EnergietraegerMengePropertyType">
+      <sequence>
+         <element ref="xwp:WP_EnergietraegerMenge"/>
+      </sequence>
+   </complexType>
+   <element name="WP_EnergietraegerMengeRaster"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_EnergietraegerMengeRasterType">
+      <annotation>
+         <documentation>Jährliche Endenergie je Energieträger in der Energieträgerklassifikation des Zensus für Rasterzellen</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_EnergietraegerMengeRasterType">
+      <sequence>
+         <element name="energietraeger" type="xwp:WP_EnergietraegerZensusType">
+            <annotation>
+               <documentation>Energieträger (inkl. leitungsgebundene Versorgung)</documentation>
+            </annotation>
+         </element>
+         <element name="endenergie" type="gml:MeasureType">
+            <annotation>
+               <documentation>Endenergieverbrauch/-bedarf innerhalb eines Jahres</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_EnergietraegerMengeRasterPropertyType">
+      <sequence>
+         <element ref="xwp:WP_EnergietraegerMengeRaster"/>
+      </sequence>
+   </complexType>
+   <simpleType name="WP_EnergietraegerZensusType">
+      <annotation>
+         <documentation>Aufzählung der Energieträger gemäß Zensus</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Gas</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Heizöl</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Holz, Holzpellets</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>Stroh, Biomüll oder Gülle (ohne Holz), Biogas</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5000">
+            <annotation>
+               <documentation>Solar-/Geothermie, Umwelt- und Abluftwärme</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="6000">
+            <annotation>
+               <documentation>Strom (ohne Wärmepumpe)</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="7000">
+            <annotation>
+               <documentation>Kohle</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="8000">
+            <annotation>
+               <documentation>Fernwärme (verschiedene Energieträger)</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9000">
+            <annotation>
+               <documentation>kein Energieträger (keine Heizung)</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <element name="WP_ErsetzterPlan"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_ErsetzterPlanType">
+      <annotation>
+         <documentation>Angaben zu einem Wärmeplan, der durch den vorliegenden Plan ersetzt wird. Der ersetzte Plan muss nicht als Datensatz nach diesem Modell vorliegen.</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_ErsetzterPlanType">
+      <sequence>
+         <element minOccurs="0" name="name" type="string">
+            <annotation>
+               <documentation>Name des ersetzten Wärmeplans</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="nummer" type="string">
+            <annotation>
+               <documentation>Nummer des Wärmeplans</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="beschlussDatum" type="date">
+            <annotation>
+               <documentation>Beschlussdatum des Wärmeplans</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_ErsetzterPlanPropertyType">
+      <sequence>
+         <element ref="xwp:WP_ErsetzterPlan"/>
+      </sequence>
+   </complexType>
    <element name="WP_ExterneReferenz"
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_ExterneReferenzType">
       <annotation>
-         <documentation>Spezifikation einer externen, digital verfügbaren Ressource</documentation>
+         <documentation>Verweis auf eine externe, digital verfügbare Ressource (z. B. Dokument, Karte, Webdienst)</documentation>
       </annotation>
    </element>
    <complexType name="WP_ExterneReferenzType">
       <sequence>
          <element minOccurs="0" name="art" type="xwp:WP_ExterneReferenzTypType">
             <annotation>
-               <documentation>Typ / Inhalt des referierten Dokuments oder der Internetressource</documentation>
+               <documentation>Inhalt des referenzierten Dokuments oder Art der Internetressource</documentation>
             </annotation>
          </element>
          <element name="referenzName" type="string">
@@ -1169,17 +1378,17 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </element>
          <element name="referenzURL" type="anyURI">
             <annotation>
-               <documentation>URL der referierten Ressource</documentation>
+               <documentation>URL der externen Referenz</documentation>
             </annotation>
          </element>
          <element minOccurs="0" name="beschreibung" type="string">
             <annotation>
-               <documentation>Beschreibung des referierten Ressource</documentation>
+               <documentation>Beschreibung der externen Referenz</documentation>
             </annotation>
          </element>
          <element minOccurs="0" name="datum" type="date">
             <annotation>
-               <documentation>Datum des referierten Dokuments oder des letzten Zugriffs auf eine Webseite</documentation>
+               <documentation>Datum des referenzierten Dokuments oder des letzten Zugriffs auf eine Webseite</documentation>
             </annotation>
          </element>
       </sequence>
@@ -1216,7 +1425,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
          <enumeration value="1400">
             <annotation>
-               <documentation>Maßnahmensteckbrief der  Wärmeplanung</documentation>
+               <documentation>Maßnahmensteckbrief der Wärmeplanung</documentation>
             </annotation>
          </enumeration>
          <enumeration value="2000">
@@ -1241,7 +1450,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
          <enumeration value="4000">
             <annotation>
-               <documentation>Webdienst (WMS, WFS, OGC API Features)</documentation>
+               <documentation>Webdienst (z.B. WMS, WFS, OGC API Features)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="9999">
@@ -1253,12 +1462,12 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
    </simpleType>
    <simpleType name="WP_FinanzierungsmechanismusType">
       <annotation>
-         <documentation>Betrachtungszeitpunkte der Wärmeplanung</documentation>
+         <documentation>Liste von Finanzierungsmechanismen der Maßnahmen</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
             <annotation>
-               <documentation>Private Investitionen</documentation>
+               <documentation>Kommunale Mittel</documentation>
             </annotation>
          </enumeration>
          <enumeration value="2000">
@@ -1303,7 +1512,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_GebaeudeAnzahlType">
       <annotation>
-         <documentation>Datentyp zur Erfassung von Gebäuden</documentation>
+         <documentation>Anzahl der Wohn- und Nichtwohngebäude</documentation>
       </annotation>
    </element>
    <complexType name="WP_GebaeudeAnzahlType">
@@ -1334,21 +1543,31 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="xwp:WP_Baublock"
             type="xwp:WP_GebaeudeBaublockType">
       <annotation>
-         <documentation>Baublockbezogene Informationen zu Gebäudedaten entsprechend WPG Anlage 2 I.2.5 und I.2.6 sowie darüber hinausgehende optionale Informationen</documentation>
+         <documentation>Baublockbezogene Informationen zu Gebäudedaten entsprechend WPG Anlage 2 I.2.5 und I.2.6 sowie darüber hinausgehende optionale Informationen.&#xD;
+Für die Bestimmung der Baualtersklassen erfolgt eine Auswahl aus zwei Attributen: Je Baublock ist genau eines der Attribute ueberwiegendBaujahrJZ und ueberwiegendBaujahrMZ zu belegen.</documentation>
       </annotation>
    </element>
    <complexType name="WP_GebaeudeBaublockType">
       <complexContent>
          <extension base="xwp:WP_BaublockType">
             <sequence>
-               <element name="gebaeudetyp" type="xwp:WP_GebaeudeTypType">
+               <element minOccurs="0" name="gebaeudetyp" type="xwp:WP_GebaeudeTypType">
                   <annotation>
                      <documentation>Überwiegender Gebäudetyp im Baublock</documentation>
                   </annotation>
                </element>
-               <element name="ueberwiegendBaujahr" type="xwp:WP_BaualtersklasseType">
+               <element minOccurs="0"
+                        name="ueberwiegendBaujahrJZ"
+                        type="xwp:WP_BaualtersklasseJZType">
                   <annotation>
-                     <documentation>Überwiegendes Baujahr der Gebäude über Zuordnung in Baualtersklassen</documentation>
+                     <documentation>Überwiegendes Baujahr der Gebäude über Zuordnung in Baualtersklassen (Baujahr-Jahrzehnte)</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0"
+                        name="ueberwiegendBaujahrMZ"
+                        type="xwp:WP_BaualtersklasseMZType">
+                  <annotation>
+                     <documentation>Überwiegendes Baujahr der Gebäude über Zuordnung in Baualtersklassen (Mikrozensus-Klassen)</documentation>
                   </annotation>
                </element>
                <element maxOccurs="unbounded"
@@ -1372,19 +1591,24 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_GebaeudeNetzanschlussType">
       <annotation>
-         <documentation>Datentyp mit Angaben zu beheizten Gebäuden, die an ein Gas- oder Wärmenetz angeschlossen sind</documentation>
+         <documentation>Gebäude mit geplantem oder vorhandenem Anschluss an ein Gas- oder Wärmenetz</documentation>
       </annotation>
    </element>
    <complexType name="WP_GebaeudeNetzanschlussType">
       <sequence>
+         <element name="status" type="xwp:WP_NetzStatusType">
+            <annotation>
+               <documentation>Status der Angabe (bestehend, in Planung/genehmigt oder Gesamtzustand)</documentation>
+            </annotation>
+         </element>
          <element name="anzahl" type="integer">
             <annotation>
-               <documentation>Anzahl der Gebäude mit Netzanschluss im beplanten Gebiet</documentation>
+               <documentation>Anzahl der beheizten Gebäude mit Netzanschluss im beplanten Gebiet. Bei Status 2000 Anzahl der zusätzlich anzuschließenden Gebäude.</documentation>
             </annotation>
          </element>
          <element name="anteil" type="gml:MeasureType">
             <annotation>
-               <documentation>Anteil der Gebäude (mit Netzanschluss) an Gesamtheit der beheizten Gebäude im beplanten Gebiet in Prozent</documentation>
+               <documentation>Anteil der beheizten Gebäude mit Netzanschluss an den beheizten Gebäuden im beplanten Gebiet, bezogen auf den jeweiligen Betrachtungszeitpunkt. Bei Status 2000 Anteil der zusätzlich anzuschließenden Gebäude.</documentation>
             </annotation>
          </element>
       </sequence>
@@ -1479,35 +1703,88 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                <documentation>Industrie und Gewerbe</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="9999">
+         <enumeration value="9998">
             <annotation>
-               <documentation>unbekannt</documentation>
+               <documentation>Gebäudetyp unbekannt</documentation>
             </annotation>
          </enumeration>
       </restriction>
    </simpleType>
+   <simpleType name="WP_GebaeudenutzungType">
+      <annotation>
+         <documentation>Gebäudenutzungen</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Alle beheizten Gebäude im Betrachtungsgebiet ohne Aufteilung nach Nutzung. Entspricht der Summe aus Wohn- und Nichtwohngebäuden.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Beheizte Wohngebäude</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Beheizte Nichtwohngebäude</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <element name="WP_GebauedeWaerme"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_GebauedeWaermeType">
+      <annotation>
+         <documentation>Wärmeverbrauch bzw. Wärmebedarf von Gebäuden bezogen auf Bilanzgrenze und Nutzung</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_GebauedeWaermeType">
+      <sequence>
+         <element name="bilanzgrenze" type="xwp:WP_BilanzgrenzeType">
+            <annotation>
+               <documentation>Bilanzgrenze, auf die sich der angegebene Wärmeverbrauch bzw. Wärmebedarf bezieht</documentation>
+            </annotation>
+         </element>
+         <element name="nutzung" type="xwp:WP_GebaeudenutzungType">
+            <annotation>
+               <documentation>Gebäudenutzung, für die der Wert angegeben wird. Möglich sind die Angabe für alle Gebäude gesamt sowie eine getrennte Angabe für Wohn- und Nichtwohngebäude.</documentation>
+            </annotation>
+         </element>
+         <element name="waermeverbrauchBedarf" type="gml:MeasureType">
+            <annotation>
+               <documentation>Wärmeverbrauch bzw. Wärmebedarf der Gebäude für die angegebene Bilanzgrenze und Gebäudenutzung</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_GebauedeWaermePropertyType">
+      <sequence>
+         <element ref="xwp:WP_GebauedeWaerme"/>
+      </sequence>
+   </complexType>
    <element name="WP_Gemeinde"
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_GemeindeType">
       <annotation>
-         <documentation>Spezifikation einer für die Aufstellung des Plans zuständigen Gemeinde</documentation>
+         <documentation>Identifikation einer Gemeinde über Name und Regionalschlüssel. „Gemeinde“ ist hier der Oberbegriff im Sinne von § 1 der Gemeindeordnungen der Länder.</documentation>
       </annotation>
    </element>
    <complexType name="WP_GemeindeType">
       <sequence>
          <element name="name" type="string">
             <annotation>
-               <documentation>Name der Gemeinde.</documentation>
+               <documentation>Name der Gemeinde</documentation>
             </annotation>
          </element>
          <element minOccurs="0" name="regionalSchluessel12" type="string">
             <annotation>
-               <documentation>12-stelliger Regionalschlüssel für Gemeinde bzw. Stadt</documentation>
+               <documentation>12-stelliger Regionalschlüssel der Gemeinde</documentation>
             </annotation>
          </element>
          <element minOccurs="0" name="regionalSchluessel9" type="string">
             <annotation>
-               <documentation>Verkürzter Regionalschlüssel mit 9 Stellen für Verband- oder Samtgemeinde</documentation>
+               <documentation>Auf 9 Stellen verkürzter Regionalschlüssel einer Verbands- oder Samtgemeinde</documentation>
             </annotation>
          </element>
       </sequence>
@@ -1540,31 +1817,111 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
    </complexType>
    <simpleType name="WP_GesetzlicheGrundlageType">
       <annotation>
-         <documentation>Statusformen</documentation>
+         <documentation>Gesetzliche Grundlagen eines Wärmeplans</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
             <annotation>
-               <documentation>Wärmeplan auf Basis des Wärmeplanungsgesetz und der Umsetzungsrichtlinen der Länder</documentation>
+               <documentation>Wärmeplan auf Basis des Wärmeplanungsgesetzes</documentation>
             </annotation>
          </enumeration>
          <enumeration value="2000">
             <annotation>
-               <documentation>Landesgesetz, z.B. Klimaschutz- und Klimawandelanpassungsgesetz Baden-Württemberg (KlimaG BW) vom 7.2.23</documentation>
+               <documentation>Wärmeplan im Rechtsrahmen des Landes, der das WPG ausführt oder ergänzt (Ausführungsgesetze, Landesverordnungen, Vorschriften)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="3000">
             <annotation>
+               <documentation>Wärmeplan, der vor Inkraftreten des WPG nach Landesrecht begonnen oder erstellt wurde</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
                <documentation>Über die Kommunalrichtlinie (KRL) der NKI geförderter Wärmeplan</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9999">
+            <annotation>
+               <documentation>sonstige Grundlage eines Wärmeplans</documentation>
             </annotation>
          </enumeration>
       </restriction>
    </simpleType>
+   <element name="WP_GewaesserRessource"
+            substitutionGroup="xwp:WP_Geometrieobjekt"
+            type="xwp:WP_GewaesserRessourceType">
+      <annotation>
+         <documentation>Gewässer oder Gewässerabschnitt als thermische Ressource (Wärmequelle und Wärmesenke) für die Wärme- und Kälteplanung. Die Geometrie kennzeichnet den Bereich, für den die Angaben gelten, und bildet das Gewässer nicht ab.</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_GewaesserRessourceType">
+      <complexContent>
+         <extension base="xwp:WP_GeometrieobjektType">
+            <sequence>
+               <element name="name" type="string">
+                  <annotation>
+                     <documentation>Name des Gewässers (kann für Kodierung von Links in GML, HTML, JSON verwendet werden)</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="gewaesserkennzahl" type="integer">
+                  <annotation>
+                     <documentation>Bundeseinheitliche Gewässerkennzahl (GKZ, GWK oder GEWKZ)</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="verzeichnisID" type="string">
+                  <annotation>
+                     <documentation>Vollständige ID eines landesspezifischen Verzeichnis, z.B. "See-ID:  6884 (AWGN)"</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="durchflussMQ" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Mittlerer Durchfluss eines Fließgewässers</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="durchflussMNQ" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Mittlerer Niedigwasserdurchfluss eines Fließgewässers</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="volumen" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Volumen eines stehenden Gewässers</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="deltaTAbkuehlung" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>ΔT:  Bei der Potenzialberechnung angesetzte zulässige Abkühlung des Gewässers durch Wärmeentzug (Wärmequelle). Maßgeblich für die Wärmeplanung, wenn dem Gewässer Wärme entzogen wird, insbesondere durch Großwärmepumpen für Wärmenetze, Gebäudewärme und Prozesswärme. Die Abkühlung wird zusätzlich durch die Mindesttemperatur des Gewässers (temperaturMin) begrenzt</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="deltaTErwaermung" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>ΔT: Bei der Potenzialberechnung angesetzte zulässige Erwärmung des Gewässers durch Wärmeeintrag (Wärmesenke). Maßgeblich für die Kälteplanung bei der Rückkühlung von Kälteanlagen (Gebäudekühlung, Prozesskälte, Rechenzentren), bei freier Kühlung und bei der Nutzung von Gewässerkälte. Die Erwärmung wird zusätzlich durch die Höchsttemperatur des Gewässers (temperaturMax) begrenzt.</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="temperaturMin" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Gewässertemperatur im Winter</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="temperaturMax" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Gewässertemperatur im Sommer</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="hinweis" type="string">
+                  <annotation>
+                     <documentation>Textlicher Hinweis, Erläuterung</documentation>
+                  </annotation>
+               </element>
+            </sequence>
+         </extension>
+      </complexContent>
+   </complexType>
    <element name="WP_Grossverbraucher"
             substitutionGroup="xwp:WP_Geometrieobjekt"
             type="xwp:WP_GrossverbraucherType">
       <annotation>
-         <documentation>Kunden oder Letztverbraucher entsprechend WPG Anlage 2 I.2.7 (bestehende sowie bekannte potenzielle Großverbraucher von Wärme oder Gas sowie bekannte potenzielle Großverbraucher, die gasförmige Energieträger nach § 3 Absatz 1 Nummer 4, 8, 12 oder Nummer 15 Buchstabe e, f, j oder Absatz 2 WPG zu stofflichen Zwecken einsetzen)</documentation>
+         <documentation>Kunde oder Letztverbraucher mit hohem Wärme-, Gas- oder Kältebedarf, der in der Ergebnisdarstellung der Wärme- und Kälteplanung als Einzelobjekt ausgewiesen wird. Dargestellt werden bestehende sowie der planungsverantwortlichen Stelle bekannte potenzielle Großverbraucher von Wärme oder Gas, potenzielle Großverbraucher, die Wasserstoff und Wasserstoffderivate, gasförmige Biomasse, grünes Methan oder Grubengas zu stofflichen Zwecken einsetzen (§ 7 Abs. 3 Nr. 3 WPG), sowie Großverbraucher von Kälte (§ 21 Nr. 6, § 21a WPG).</documentation>
       </annotation>
    </element>
    <complexType name="WP_GrossverbraucherType">
@@ -1576,105 +1933,246 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                      <documentation>Name des Großverbrauchers</documentation>
                   </annotation>
                </element>
-               <element name="status" type="xwp:WP_StatusType">
-                  <annotation>
-                     <documentation>Statusangabe: "bestehend" oder "potenziell"</documentation>
-                  </annotation>
-               </element>
-               <element name="energiebedarf" type="xwp:WP_EnergiebedarfArtType">
-                  <annotation>
-                     <documentation>Art des Energiebedarfs (Wärme und Kälte)</documentation>
-                  </annotation>
-               </element>
-               <element name="energieeinsatz" type="xwp:WP_EnergieeinsatzArtType">
-                  <annotation>
-                     <documentation>Einsatzart der Energie (thermisch und stofflich)</documentation>
-                  </annotation>
-               </element>
                <element maxOccurs="unbounded"
-                        name="versorgungsmedium"
-                        type="xwp:WP_VersorgungsmediumType">
+                        name="bedarfsangabe"
+                        type="xwp:WP_GrossverbraucherBedarfPropertyType">
                   <annotation>
-                     <documentation>Medium der leitungsgebundenen Versorgung</documentation>
+                     <documentation>Angaben zum Bedarf des Großverbrauchers (Wärme, Kälte oder stoffliche Nutzung). Mehrere Angaben sind möglich, z. B. für verschiedene Bedarfsarten oder getrennt nach bestehendem und potenziellem Bedarf.</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="eeProzesswaerme" type="gml:MeasureType">
+               <element minOccurs="0" name="gewaesser" type="gml:ReferenceType">
                   <annotation>
-                     <documentation>Endenergie Prozesswärme</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="bedarfTemperaturniveau" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Das Temperaturniveau ist die am Übergabepunkt erforderliche Grenztemperatur des Energieträgers – bei Wärme die minimal notwendige, bei Kälte die maximal zulässige Vorlauftemperatur – zur Deckung des spezifischen Bedarfs unter den gegebenen Systembedingungen.</documentation>
+                     <documentation>Vom Großverbraucher als Wärmequelle oder Wärmesenke genutzte Gewässerressource</documentation>
+                     <appinfo>
+                        <targetElement xmlns="http://www.opengis.net/gml/3.2">xwp:WP_GewaesserRessource</targetElement>
+                     </appinfo>
                   </annotation>
                </element>
             </sequence>
          </extension>
       </complexContent>
    </complexType>
-   <element name="WP_Kaeltelinie"
-            substitutionGroup="xwp:WP_Linienobjekt"
-            type="xwp:WP_KaeltelinieType">
+   <element name="WP_GrossverbraucherBedarf"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_GrossverbraucherBedarfType">
       <annotation>
-         <documentation>Wärmeliniendichten in Megawattstunden pro Meter und Jahr in Form einer straßenabschnittbezogenen Darstellung entsprechend  WPG Anlage 2 I.2.2</documentation>
+         <documentation>Angaben zu einem Wärme-, Kälte- oder stofflichen Bedarf eines Großverbrauchers, einschließlich Abwärme und geplanter Versorgungsumstellung</documentation>
       </annotation>
    </element>
-   <complexType name="WP_KaeltelinieType">
-      <complexContent>
-         <extension base="xwp:WP_LinienobjektType">
-            <sequence>
-               <element minOccurs="0" name="kaeltelinienDichte" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Kälteliniendichte</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="laenge" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Länge des Abschnitts der Wärmelinie</documentation>
-                  </annotation>
-               </element>
-            </sequence>
-         </extension>
-      </complexContent>
+   <complexType name="WP_GrossverbraucherBedarfType">
+      <sequence>
+         <element name="status" type="xwp:WP_GrossverbraucherStatusType">
+            <annotation>
+               <documentation>Statusangabe: "Bestehend" oder "Potenziell".&#xD;
+Der Wechsel des Versorgungsmediums eines bestehenden Bedarfs ist nicht potenziell, sondern wird beim bestehenden Eintrag über umstellungVersAuf erfasst.</documentation>
+            </annotation>
+         </element>
+         <element name="energiebedarfsart" type="xwp:WP_EnergiebedarfArtType">
+            <annotation>
+               <documentation>Art des Wärme-, Kälte- oder Rohstoffbedarfs.&#xD;
+Je Angabe wird genau eine Bedarfsart geführt. Die Bedarfsart bestimmt, welche weiteren Attribute zu belegen sind: Wärme-Bedarfsarten mit endenergie, Kälte-Bedarfsarten mit nutzenergieKaelte, StofflicheNutzung mit endenergie ohne Wärmebedarf. Ist die Aufteilung zwischen Wärme und stofflicher Nutzung nicht bekannt und nicht belastbar schätzbar, wird der Wert 7000 verwendet.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="bezugsjahr" type="integer">
+            <annotation>
+               <documentation>Verbrauchsjahr der Werte im Bestand oder Jahr, für das ein geschätzter potenzieller Bedarf angenommen wird</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="bedarfTemperaturniveau" type="gml:MeasureType">
+            <annotation>
+               <documentation>Das Temperaturniveau ist die am Übergabepunkt erforderliche Grenztemperatur des Energieträgers – bei Wärme die minimal notwendige, bei Kälte die maximal zulässige Vorlauftemperatur – zur Deckung des spezifischen Bedarfs unter den gegebenen Systembedingungen.</documentation>
+               <appinfo>
+                  <sc:taggedValue tag="nonPublic">true</sc:taggedValue>
+               </appinfo>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="endenergie" type="gml:MeasureType">
+            <annotation>
+               <documentation>Jährlich über das leitungsgebundene Versorgungsmedium bezogene Endenergie. Bei Wärme-Bedarfsarten der Einsatz zur Wärmeerzeugung, bei StofflicheNutzung der Rohstoffeinsatz. Bei Kälte-Bedarfsarten bleibt das Attribut leer, dort gilt nutzenergieKaelte.</documentation>
+               <appinfo>
+                  <sc:taggedValue tag="nonPublic">true</sc:taggedValue>
+               </appinfo>
+            </annotation>
+         </element>
+         <element minOccurs="0"
+                  name="rueckkuehlungsart"
+                  type="xwp:WP_RueckkuehlungArtType">
+            <annotation>
+               <documentation>Art der Rückkühlung. Angegeben wird das Medium, an das die Wärme der Rückkühlung abgegeben wird, unabhängig davon, ob die Kälte mit Kältemaschine oder durch freie Kühlung erzeugt wird.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="rueckkuehlleistung" type="gml:MeasureType">
+            <annotation>
+               <documentation>Auslegungs- bzw. Spitzenleistung der abzuführenden Wärme</documentation>
+               <appinfo>
+                  <sc:taggedValue tag="nonPublic">true</sc:taggedValue>
+               </appinfo>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="nutzenergieKaelte" type="gml:MeasureType">
+            <annotation>
+               <documentation>Jährlich abzuführende Wärmemenge am Verbraucher (Kältebedarf), unabhängig von der Art der Kälteerzeugung (kein Energieverbrauch der Kälteanlage)</documentation>
+               <appinfo>
+                  <sc:taggedValue tag="nonPublic">true</sc:taggedValue>
+               </appinfo>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="abwaermeTemperatur" type="gml:MeasureType">
+            <annotation>
+               <documentation>Temperatur der Abwärme der Kälteanlage im Rückkühlkreis, also das Temperaturniveau, auf dem diese Wärme für eine Nutzung (z. B. als Wärmequelle einer Großwärmepumpe) zur Verfügung steht. Schätzwert zulässig.</documentation>
+               <appinfo>
+                  <sc:taggedValue tag="nonPublic">true</sc:taggedValue>
+               </appinfo>
+            </annotation>
+         </element>
+         <element minOccurs="0"
+                  name="versorgungsmedium"
+                  type="xwp:WP_VersorgungsmediumType">
+            <annotation>
+               <documentation>Leitungsgebundenes Versorgungsmedium des Bedarfs. Bleibt leer bei nicht leitungsgebundener Versorgung.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0"
+                  name="umstellungVersAuf"
+                  type="xwp:WP_VersorgungsmediumType">
+            <annotation>
+               <documentation>Künftiges Versorgungsmedium eines bestehenden Bedarfs. Wert 7000 bei Abkehr vom Netz.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="umstellungZeitraum" type="string">
+            <annotation>
+               <documentation>Angenommenes Jahr (JJJJ) oder angenommene Zeitspanne (JJJJ-JJJJ) der Umstellung des Versorgungsmediums.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0"
+                  name="umstellungStromMehrbedarf"
+                  type="gml:MeasureType">
+            <annotation>
+               <documentation>Erwarteter zusätzlicher jährlicher Strombezug durch die in umstellungVersAuf angegebene Umstellung. Schätzwert zulässig. Der absolute Strombezug des Großverbrauchers wird nicht erfasst.</documentation>
+               <appinfo>
+                  <sc:taggedValue tag="nonPublic">true</sc:taggedValue>
+               </appinfo>
+            </annotation>
+         </element>
+      </sequence>
    </complexType>
+   <complexType name="WP_GrossverbraucherBedarfPropertyType">
+      <sequence>
+         <element ref="xwp:WP_GrossverbraucherBedarf"/>
+      </sequence>
+   </complexType>
+   <simpleType name="WP_GrossverbraucherStatusType">
+      <annotation>
+         <documentation>Status einer Bedarfsangabe eines Großverbrauchers. Der Status bezieht sich auf die einzelne Angabe und nicht auf den Standort als Ganzes; ein Großverbraucher kann bestehenden und potenziellen Bedarf nebeneinander haben</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Bedarf, der zum Bezugsjahr besteht. Erfasst werden bestehende Großverbraucher von Wärme oder Gas, unabhängig davon, ob die Energie thermisch oder stofflich genutzt wird, sowie bestehender Kältebedarf.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Bedarf, der heute nicht besteht und der planungsverantwortlichen Stelle als künftig möglich bekannt ist (z. B. Neuansiedlung, Neuanschluss, zusätzlicher Bedarf durch Erweiterung). Dazu zählen auch potenzielle Großverbraucher, die Wasserstoff und Wasserstoffderivate, gasförmige Biomasse (z. B. Biogas, Biomethan), grünes Methan oder Grubengas zur stofflichen Nutzung einsetzen.</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <simpleType name="WP_KaelteerzeugungArtType">
+      <annotation>
+         <documentation>Arten der Kälteerzeugung einer Kälteanlage oder Kälteerzeugungsanlage, bezogen auf das technische Verfahren, mit dem die Kälte bereitgestellt wird.</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Kälteerzeugung mit Verdichter (Kältemaschine). Der Antrieb erfolgt meist elektrisch.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Thermisch angetriebene Kälteerzeugung. Die Antriebswärme stammt z. B. aus Abwärme.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Kältebereitstellung ohne Kältemaschine durch direkte Nutzung einer natürlichen Kältequelle (Gewässer, Grundwasser, Erdreich). Nur Hilfsenergie für Pumpen. Die Nutzung ist von Quelltemperatur und Jahreszeit abhängig.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9999">
+            <annotation>
+               <documentation>Sonstiges Verfahren der Kälteerzeugung</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
    <element name="WP_Kaeltenetz"
-            substitutionGroup="xwp:WP_ThermischeNetze"
+            substitutionGroup="xwp:WP_ThermischesNetz"
             type="xwp:WP_KaeltenetzType">
       <annotation>
-         <documentation>Informationen zum Kältenetz entsprechend WPG Anlage 2 I.2.8.a).</documentation>
+         <documentation>Informationen zum Kältenetz bw. integrierten Wärme- und Kältenetz entsprechend WPG Anlage 2 VIII.1</documentation>
       </annotation>
    </element>
    <complexType name="WP_KaeltenetzType">
       <complexContent>
-         <extension base="xwp:WP_ThermischeNetzeType">
+         <extension base="xwp:WP_ThermischesNetzType">
             <sequence>
-               <element name="inbetriebnahmeJahr" type="integer">
+               <element name="kaeltenetzTyp" type="xwp:WP_KaeltenetzTypType">
                   <annotation>
-                     <documentation>Jahr der Inbetriebnahme</documentation>
+                     <documentation>Unterscheidung zwischen Kältenetz und kombiniertem Wärme- und Kältenetz</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
+               <element maxOccurs="unbounded"
+                        name="kaelteerzeugungsart"
+                        type="xwp:WP_KaelteerzeugungArtType">
+                  <annotation>
+                     <documentation>Art der Kälteerzeugung</documentation>
+                  </annotation>
+               </element>
+               <element maxOccurs="unbounded"
                         name="energietraeger"
                         type="xwp:WP_EnergietraegerType">
                   <annotation>
-                     <documentation>Art der Energieträger der Kälteerzeugung</documentation>
+                     <documentation>Antriebsenergie der Kälteerzeugung, einschließlich Hilfsenergie</documentation>
                   </annotation>
                </element>
             </sequence>
          </extension>
       </complexContent>
    </complexType>
-   <element name="WP_Kaelteversorgungsgebiet"
-            substitutionGroup="xwp:WP_Flaechenobjekt"
-            type="xwp:WP_KaelteversorgungsgebietType">
+   <simpleType name="WP_KaeltenetzTypType">
       <annotation>
-         <documentation>Baublockbezogenes Gebiet mit Bedarf an aktiver Kälteerzeugung und Kühlung, der über ein Kälte- oder ein integriertes Wärme- und Kältenetz gedeckt werden könnte</documentation>
+         <documentation>Unterscheidung von Kältenetzen</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Kältenetz</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Kombiniertes Wärme- und Kältenetz</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <element name="WP_Kaeltenetzeignungsgebiet"
+            substitutionGroup="xwp:WP_Baublock"
+            type="xwp:WP_KaeltenetzeignungsgebietType">
+      <annotation>
+         <documentation>Baublockbezogenes Gebiet mit Bedarf an aktiver Kälteerzeugung und Kühlung, der über ein Kälte- oder ein integriertes Wärme- und Kältenetz gedeckt werden könnte, entsprechend WPG Anlage 2 VIII.2</documentation>
       </annotation>
    </element>
-   <complexType name="WP_KaelteversorgungsgebietType">
+   <complexType name="WP_KaeltenetzeignungsgebietType">
       <complexContent>
-         <extension base="xwp:WP_FlaechenobjektType">
-            <sequence/>
+         <extension base="xwp:WP_BaublockType">
+            <sequence>
+               <element name="kaeltenetzTyp" type="xwp:WP_KaeltenetzTypType">
+                  <annotation>
+                     <documentation>Für das Gebiet geeignete Kältenetz (reines Kältenetz oder kombiniertes Wärme- und Kältenetz)</documentation>
+                  </annotation>
+               </element>
+            </sequence>
          </extension>
       </complexContent>
    </complexType>
@@ -1685,32 +2183,42 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
       <restriction base="string">
          <enumeration value="1000">
             <annotation>
-               <documentation>Potenzialerschließung, Flächensicherung und Ausbau erneuerbarer Energien</documentation>
+               <documentation>Potenzialerschließung, Flächensicherung und Ausbau erneuerbarer Energien (z.B. Flächenmanagement, Entwicklung von Anreizen zur Mobilisierung von Dach- und Freiflächen zum Ausbau der erneuerbaren Energien sowie zum Aufbau von Versorgungsstrukturen in Quartieren)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="2000">
             <annotation>
-               <documentation>Wärmenetzausbau und -transformation</documentation>
+               <documentation>Wärmenetzausbau und -transformation (z.B. Beauftragung von Machbarkeitsstudien, Ausschreibungen für den Bau und Betrieb von neuen Wärmenetzen, Neugründung von Dienstleistern zur Errichtung neuer Wärmeinfrastrukturen)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="3000">
             <annotation>
-               <documentation>Sanierung/Modernisierung und Effizienzsteigerung in Industrie und Gebäuden</documentation>
+               <documentation>Sanierung/Modernisierung und Effizienzsteigerung in Industrie und Gebäuden (z.B. Nutzung der Instrumente des besonderen Städtebaurechts, Zusammenarbeit mit Wohnungsunternehmen)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="4000">
             <annotation>
-               <documentation>Heizungsumstellung und Transformation der Wärmeversorgung in Gebäuden und Quartieren</documentation>
+               <documentation>Heizungsumstellung und Transformation der Wärmeversorgung in Gebäuden und Quartieren (z.B. Festlegungen in Verträgen für kommunale Liegenschaften, Sanierung der kommunalen Liegenschaften, PV-Ausbau)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="5000">
             <annotation>
-               <documentation>Stromnetz- und Wasserstoffnetzausbau</documentation>
+               <documentation>Stromnetz- und Wasserstoffnetzausbau (z.B. Kommunikations- und Beteiligungskonzept)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="6000">
             <annotation>
-               <documentation>Verbraucherverhalten und Suffizienz</documentation>
+               <documentation>Verbraucherverhalten und Suffizienz (z.B. fiskalische Anreize zur Umgestaltung von Haus- und Wohnungsgrundrissen)</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="7000">
+            <annotation>
+               <documentation>Ausbau der Kälteversorgung, um den Bedarf an Kälte und aktiver Kühlung über ein Kälte- oder ein integriertes Wärme- und Kältenetz zu decken</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="8000">
+            <annotation>
+               <documentation>Maßnahmen zur Minderung des Kältebedarfs mit kühlender Wirkung</documentation>
             </annotation>
          </enumeration>
          <enumeration value="9999">
@@ -1720,6 +2228,20 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </enumeration>
       </restriction>
    </simpleType>
+   <element name="WP_KlimaneutralesGebiet"
+            substitutionGroup="xwp:WP_BeplantesTeilgebiet"
+            type="xwp:WP_KlimaneutralesGebietType">
+      <annotation>
+         <documentation>Teilgebiet, für das auf die Durchführung einer Wärmeplanung verzichtet wurde, weil dessen Wärmeversorgung vollständig oder nahezu vollständig auf erneuerbaren Energien, unvermeidbarer Abwärme oder einer Kombination hieraus beruht ( § 14 Abs. 6 WPG)</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_KlimaneutralesGebietType">
+      <complexContent>
+         <extension base="xwp:WP_BeplantesTeilgebietType">
+            <sequence/>
+         </extension>
+      </complexContent>
+   </complexType>
    <simpleType name="WP_KostentraegerType">
       <annotation>
          <documentation>Sektoren, denen Kosten von Maßnahmen zugeordnet werden</documentation>
@@ -1777,7 +2299,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="gml:AbstractFeature"
             type="xwp:WP_MassnahmeType">
       <annotation>
-         <documentation>Maßnahmen der Umsetzungsstrategie entsprechend WPG Anlage 2 VI</documentation>
+         <documentation>Maßnahmen der Umsetzungsstrategie entsprechend WPG Anlage 2 VI, VII, VIII</documentation>
       </annotation>
    </element>
    <complexType name="WP_MassnahmeType">
@@ -1786,7 +2308,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             <sequence>
                <element minOccurs="0" name="regionalSchluessel" type="string">
                   <annotation>
-                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde (Attribut istGemeinsamerWaermeplan = true)</documentation>
+                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde. Nur erforderlich bei separater Erfassung eines gemeinsamen Wärmeplans.</documentation>
                   </annotation>
                </element>
                <element name="kategorie" type="xwp:WP_KategorieMassnahmeType">
@@ -1804,9 +2326,14 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                      <documentation>Zeitpunkt, an dem dem die Maßnahme beginnen soll</documentation>
                   </annotation>
                </element>
-               <element name="abschlussUmsetzung" type="date">
+               <element minOccurs="0" name="anzahlWiederholungen" type="integer">
                   <annotation>
-                     <documentation>Zeitpunkt, an dem dem die Maßnahme abgeschlossen sein soll</documentation>
+                     <documentation>Anzahl der Wiederholungen der Maßnahme</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="abschlussUmsetzung" type="date">
+                  <annotation>
+                     <documentation>Zeitpunkt, an dem dem die Maßnahme (inkl. Wiederholungen) abgeschlossen sein soll</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="kosten" type="integer">
@@ -1837,12 +2364,12 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                         name="finanzierung"
                         type="xwp:WP_FinanzierungsmechanismusType">
                   <annotation>
-                     <documentation>Ermittelter Finanzierungsmechanismus zur Umsetzung (mandatorisch für Gebiete mit mehr als 45.000 Einwohnern)</documentation>
+                     <documentation>Ermittelter Finanzierungsmechanismus zur Umsetzung</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="begruendung" type="string">
+               <element minOccurs="0" name="hinweis" type="string">
                   <annotation>
-                     <documentation>Begründung bzw. Erläuterung der Maßnahme</documentation>
+                     <documentation>Textlicher Hinweis zur Maßnahme</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
@@ -1854,7 +2381,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                </element>
                <element name="gehoertZuPlan" type="gml:ReferenceType">
                   <annotation>
-                     <documentation>Relation der Maßnahme  auf den zugehörigen Plan</documentation>
+                     <documentation>Relation der Maßnahme auf den zugehörigen Plan</documentation>
                      <appinfo>
                         <targetElement xmlns="http://www.opengis.net/gml/3.2">xwp:WP_Plan</targetElement>
                         <reversePropertyName xmlns="http://www.opengis.net/gml/3.2">xwp:massnahme</reversePropertyName>
@@ -1865,11 +2392,38 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
          </extension>
       </complexContent>
    </complexType>
+   <simpleType name="WP_NetzStatusType">
+      <annotation>
+         <documentation>Statusformen für Großverbraucher</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Netz in Betrieb. Bei aggregierten Angaben: zum Basisjahr vorhandene Netze bzw. Anschlüsse (Wärme und Gas).</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>In Planung befindliches oder genehmigtes Wärmenetz. Bei aggregierten Angaben: zum Basisjahr geplante Wärmenetze bzw. Anschlüsse</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Potenzielles Wärmenetz. Nur bei Raumobjekten, nicht bei aggregierten Angaben.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>Gesamtzustand zum Betrachtungszeitpunkt (Stütz-, Ziel- oder Umsetzungsjahr), einschließlich Bestand und umgesetzter Planung. Kein Zuwachs, nicht mit dem Basisjahr addierbar. Gilt nur bei aggregierten Daten zu Wärme- und Gasnetzen.</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
    <element name="WP_NichtBeplantesTeilgebiet"
             substitutionGroup="xwp:WP_Flaechenobjekt"
             type="xwp:WP_NichtBeplantesTeilgebietType">
       <annotation>
-         <documentation>Gebiet, das nicht als voraussichtliches Wärmeversorgungsgebiete überplant ist.</documentation>
+         <documentation>Teilgebiet, das nicht als voraussichtliches Wärmeversorgungsgebiete überplant ist.</documentation>
       </annotation>
    </element>
    <complexType name="WP_NichtBeplantesTeilgebietType">
@@ -1884,7 +2438,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="gml:AbstractFeature"
             type="xwp:WP_ObjektType">
       <annotation>
-         <documentation>Abstrakte Oberklasse für alle XWärmeplan-Fachobjekte. Die Attribute dieser Klasse werden über den Vererbungs-Mechanismus an alle Fachobjekte weitergegeben.</documentation>
+         <documentation>Abstrakte Oberklasse für alle Fachobjekte mit Raumbezug</documentation>
       </annotation>
    </element>
    <complexType abstract="true" name="WP_ObjektType">
@@ -1928,7 +2482,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
             substitutionGroup="gml:AbstractFeature"
             type="xwp:WP_PlanType">
       <annotation>
-         <documentation>Die Klasse modelliert einen Wärmeplan gemäß § 23 Wärmeplanungsgesetz (WPG). Sie umfasst die in der Anlage 2 aufgeführte kartografische Darstellung der Bestands- und Potenzialanalyse, die Einteilung in Wärmeversorgungsgebiete, die Indikatoren des Zielszenarios, die Darstellung der Wärmeversorgungsarten für das Zieljahr sowie Maßnahmen der Umsetzungsstrategie. Die textlichen und grafischen Erläuterungen der Eignungsprüfung, Bestandsanalyse, des Zielszenarios und der Umsetzungsstrategie können dem Wärmeplan als externe Referenzen beigefügt werden.</documentation>
+         <documentation>Wärmeplan gemäß § 23 WPG mit Metadaten zu Akteuren, Verfahren und Planinhalten sowie externen Referenzen. Der räumliche Geltungsbereich wird als Fläche dargestellt. Alle weiteren fachlichen Inhalte sind über Assoziationen, direkt oder indirekt über WP_Bereich, mit WP_Plan verknüpft.</documentation>
       </annotation>
    </element>
    <complexType name="WP_PlanType">
@@ -1968,12 +2522,32 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                </element>
                <element name="planungsverantwortlicheStelle" type="xwp:WP_GemeindePropertyType">
                   <annotation>
-                     <documentation>Planungsverantwortliche Stelle bzw. planungsverantwortliche Stelle, die in der interkommunalen Kooperation  den Wärmeplan hauptverantwortlich erstellt</documentation>
+                     <documentation>Planungsverantwortliche Stelle bzw. planungsverantwortliche Stelle, die in der interkommunalen Kooperation den Wärmeplan hauptverantwortlich erstellt</documentation>
+                  </annotation>
+               </element>
+               <element name="gesetzlicheGrundlage" type="xwp:WP_GesetzlicheGrundlageType">
+                  <annotation>
+                     <documentation>Gesetzliche Grundlage des Wärmeplans</documentation>
                   </annotation>
                </element>
                <element name="verfahrensart" type="xwp:WP_VerfahrenArtType">
                   <annotation>
-                     <documentation>Verfahrensart</documentation>
+                     <documentation>Verfahrensart der Wärmeplanung gemäß WPG</documentation>
+                  </annotation>
+               </element>
+               <element name="planstatus" type="xwp:WP_PlanStatusType">
+                  <annotation>
+                     <documentation>Stand der vorliegenden Planfassung</documentation>
+                  </annotation>
+               </element>
+               <element name="reporting" type="xwp:WP_ReportingDatenType">
+                  <annotation>
+                     <documentation>Angaben zur Übermittlung der Reporting-Daten</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="istGrossesGemeindegebiet" type="boolean">
+                  <annotation>
+                     <documentation>Gemeindegebiet mit mehr als 45.000 Einwohnern, für das § 21 WPG gilt = true. Default = false.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="istPlanungGemeindeverband" type="boolean">
@@ -1999,11 +2573,6 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                      <documentation>Weitere beteiligte Gemeinden bei einer interkommunalen Zusammenarbeit in der Wärmeplanung und/oder bei der gemeinsamen Erstellung dieses Wärmeplans</documentation>
                   </annotation>
                </element>
-               <element name="gesetzlicheGrundlage" type="xwp:WP_GesetzlicheGrundlageType">
-                  <annotation>
-                     <documentation>Gesetzliche Grundlage des Wärmeplans</documentation>
-                  </annotation>
-               </element>
                <element minOccurs="0" name="foerderkennzeichen" type="string">
                   <annotation>
                      <documentation>Förderkennzeichen bei einer Förderung durch die Kommunalrichtlinie</documentation>
@@ -2011,7 +2580,7 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                </element>
                <element name="zieljahr" type="string">
                   <annotation>
-                     <documentation>Das Jahr, in dem spätestens die Umstellung auf eine treibhausgasneutrale Wärmeversorgung abgeschlossen sein soll.</documentation>
+                     <documentation>Jahr, in dem spätestens die Umstellung auf eine treibhausgasneutrale Wärmeversorgung abgeschlossen sein soll</documentation>
                   </annotation>
                </element>
                <element name="basisJahrDatenerfassung" type="string">
@@ -2020,16 +2589,15 @@ Hinweis: Der Wert kann u.U. auch Endenergieverbrauch für stoffliche Zwecke enth
                   </annotation>
                </element>
                <element minOccurs="0"
-                        name="hatEnergieeinsparpotenzialgebiete"
+                        name="hatEnergieeinsparpotenzialgebiet"
                         type="boolean">
                   <annotation>
-                     <documentation>Es sind Teilgebiete mit erhöhtem Energieeinsparpotenzial (§ 18 Abs. 5 WPG) ausgewiesen  = true. Default = false.&#xD;
-Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
+                     <documentation>Es ist mindestens ein Teilgebiete mit erhöhtem Energieeinsparpotenzial (§ 18 Abs. 5 WPG) ausgewiesen  = true. Default = false.</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="hatKlimaneutraleWaermeversGeb" type="boolean">
+               <element minOccurs="0" name="hatKlimaneutralesGebiet" type="boolean">
                   <annotation>
-                     <documentation>Es sind Teilgebiete ausgewiesen, in denen die Wärmeversorgung (nahezu) vollständig auf erneuerbaren Energien, unvermeidbarer Abwärme oder einer Kombination hieraus beruht (§ 14 Abs. 6 WPG) = true. Default = false.</documentation>
+                     <documentation>Es ist mindestens ein Teilgebiete ausgewiesen, in dem die Wärmeversorgung (nahezu) vollständig auf erneuerbaren Energien, unvermeidbarer Abwärme oder einer Kombination hieraus beruht (§ 14 Abs. 6 WPG) = true. Default = false.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="istFortschreibung" type="boolean">
@@ -2039,9 +2607,9 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                </element>
                <element minOccurs="0"
                         name="ersetztPlan"
-                        type="xwp:WP_VerbundenerPlanPropertyType">
+                        type="xwp:WP_ErsetzterPlanPropertyType">
                   <annotation>
-                     <documentation>Verweis auf vorherigen Wärmeplan, der durch den vorliegenden Plan ersetzt wird.</documentation>
+                     <documentation>Angabe des Wärmeplans, der durch diesen Plan ersetzt wird, z.B. im Zuge einer Fortschreibung. Der ersetzte Plan muss nicht als Datensatz nach diesem Modell vorliegen. Ersetzt werden können nur abgeschlossene Wärmepläne.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="aufstellungsbeschlussDatum" type="date">
@@ -2049,9 +2617,9 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                      <documentation>Beschluss oder die Entscheidung der planungsverantwortlichen Stelle über die Durchführung der Wärmeplanung gemäß § 13 WPG</documentation>
                   </annotation>
                </element>
-               <element name="beschlussDatum" type="date">
+               <element minOccurs="0" name="beschlussDatum" type="date">
                   <annotation>
-                     <documentation>WPG § 13: Der Wärmeplan wird durch das nach Maßgabe des Landesrechts zuständige Gremium oder die zuständige Stelle beschlossen</documentation>
+                     <documentation>Beschlussdatum des Wärmeplans durch das zuständige Gremium oder die zuständige Stelle gemäß § 13 WPG</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="technHerstellDatum" type="date">
@@ -2061,10 +2629,10 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                </element>
                <element maxOccurs="unbounded"
                         minOccurs="0"
-                        name="technischePlanerstellung"
+                        name="planerstellung"
                         type="string">
                   <annotation>
-                     <documentation>Bezeichnung der Institution oder Firma, die den Plan technisch erstellt hat.</documentation>
+                     <documentation>Bezeichnung der Institution oder Firma, die den Wärmeplan erstellt hat (bei Kooperationen mehrfach verwendbar)</documentation>
                   </annotation>
                </element>
                <element maxOccurs="unbounded"
@@ -2077,7 +2645,7 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                </element>
                <element name="raeumlicherGeltungsbereich" type="gml:MultiSurfacePropertyType">
                   <annotation>
-                     <documentation>Grenze des räumlichen Geltungsbereiches des Plans</documentation>
+                     <documentation>Räumlicher Geltungsbereiches des Plans, in der Regel ein Gemeindegebiet oder Gemeindegebiete (bei einem gemeinsamen Wärmeplan)</documentation>
                   </annotation>
                </element>
                <element maxOccurs="unbounded"
@@ -2121,7 +2689,7 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                         name="massnahme"
                         type="gml:ReferenceType">
                   <annotation>
-                     <documentation>Referenz auf eine Maßnahme zur Umsetzung des Wärmeplans</documentation>
+                     <documentation>Referenz auf Maßnahmen zur Umsetzung des Wärmeplans</documentation>
                      <appinfo>
                         <targetElement xmlns="http://www.opengis.net/gml/3.2">xwp:WP_Massnahme</targetElement>
                         <reversePropertyName xmlns="http://www.opengis.net/gml/3.2">xwp:gehoertZuPlan</reversePropertyName>
@@ -2133,7 +2701,7 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                         name="text"
                         type="gml:ReferenceType">
                   <annotation>
-                     <documentation>Referenz des Plans auf einen Text</documentation>
+                     <documentation>Referenz des Plans auf Texte</documentation>
                      <appinfo>
                         <targetElement xmlns="http://www.opengis.net/gml/3.2">xwp:WP_TextAbschnitt</targetElement>
                         <reversePropertyName xmlns="http://www.opengis.net/gml/3.2">xwp:gehoertZuPlan</reversePropertyName>
@@ -2145,7 +2713,7 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                         name="bereich"
                         type="gml:ReferenceType">
                   <annotation>
-                     <documentation>Referenz des Plans auf einen Bereich</documentation>
+                     <documentation>Referenz des Plans auf Bereiche</documentation>
                      <appinfo>
                         <targetElement xmlns="http://www.opengis.net/gml/3.2">xwp:WP_Bereich</targetElement>
                         <reversePropertyName xmlns="http://www.opengis.net/gml/3.2">xwp:gehoertZuPlan</reversePropertyName>
@@ -2156,50 +2724,108 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
          </extension>
       </complexContent>
    </complexType>
-   <element name="WP_PotenzialWaermenutzung"
-            substitutionGroup="xwp:WP_Geometrieobjekt"
-            type="xwp:WP_PotenzialWaermenutzungType">
+   <simpleType name="WP_PlanStatusType">
       <annotation>
-         <documentation>Raumbezogenes Potenzial zur Nutzung/Erzeugung von Wärme aus erneuerbaren Energien und zur Nutzung von unvermeidbarer Abwärme entsprechend WPG Anlage 2 II.</documentation>
+         <documentation>Statusformen des Plans</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Plan in Bearbeitung. Inhalte und Daten sind noch nicht abgeschlossen oder abgestimmt.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Veröffentlichung der Eignungsprüfung nach § 13 Abs 2. Der Plan enthält nur die Objektart WP_Eignungspruefung.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Entwurf, der zur Beteiligung der Öffentlichkeit und der betroffenen Stellen bekannt gemacht wird.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>Fachlich abgeschlossener Plan, der der planungsverantwortlichen Stelle zur Beschlussfassung vorgelegt wird.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5000">
+            <annotation>
+               <documentation>Wärmeplan, der von der planungsverantwortlichen Stelle beschlossen wurde.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="6000">
+            <annotation>
+               <documentation>Beschlossener Plan, der nach einer Prüfung durch übergeordnete Instanz korrigiert wurde. Beschlussdatum bleibt unverändert.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="7000">
+            <annotation>
+               <documentation>Beschlossener Plan, der nach einer Korrektur erneut von der planungsverantwortliche Stelle beschlossen wurde.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="8000">
+            <annotation>
+               <documentation>Fertiggestellter Wärmeplan, der nicht formal beschlossen wurde (z.B. nach Kommunalrichtlinie)</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <element name="WP_PotenzialWaermeerzeugung"
+            substitutionGroup="xwp:WP_Geometrieobjekt"
+            type="xwp:WP_PotenzialWaermeerzeugungType">
+      <annotation>
+         <documentation>Raumbezogenes Potenzial zur Erzeugung von Wärme aus erneuerbaren Energien und zur Nutzung von unvermeidbarer Abwärme entsprechend WPG Anlage 2 II.</documentation>
       </annotation>
    </element>
-   <complexType name="WP_PotenzialWaermenutzungType">
+   <complexType name="WP_PotenzialWaermeerzeugungType">
       <complexContent>
          <extension base="xwp:WP_GeometrieobjektType">
             <sequence>
-               <element minOccurs="0" name="verzeichnisID" type="string">
-                  <annotation>
-                     <documentation>Vollständige ID eines landesspezifischen Verzeichnis, z.B. "See-ID:  6884 (AWGN)"</documentation>
-                  </annotation>
-               </element>
                <element name="energietraeger" type="xwp:WP_EnergietraegerType">
                   <annotation>
-                     <documentation>Potenzieller Energieträger</documentation>
+                     <documentation>Potenzieller erneuerbarer Energieträger. Die Liste WP_Energietraeger ist auf die erneuerbaren Energieträger (EE) einzuschränken. &#xD;
+Strom (6000) ist an dieser Stelle lokal erzeugter EE-Strom (Windkraft, Wasserkraft, PV) und Strom aus erneuerbarer KWK</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="waermepotenzial" type="gml:MeasureType">
+               <element name="waermepotenzial" type="gml:MeasureType">
                   <annotation>
-                     <documentation>Jährliche potenziell nutzbare/erzeugbare Wärmemenge (Erzeugernutzwärme)</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="durchfluss" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Durchfluss eines Fließgewässers</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="volumen" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Volumen eines stehenden Gewässers</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="deltaT" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>ΔT: Bei der Berechnung angenommene Temperaturauskühlung eines Gewässers durch Wärmeentzug</documentation>
+                     <documentation>Jährliche potenziell erzeug- bzw. nutzbare Wärmemenge</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="hinweis" type="string">
                   <annotation>
-                     <documentation>Textlicher Hinweis, Erläuterung</documentation>
+                     <documentation>Textlicher Hinweis, Erläuterung (z.B. zur Stromgewinnung)</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="gewaesser" type="gml:ReferenceType">
+                  <annotation>
+                     <documentation>Referenz auf ein Gewässer, das als Ressource dient</documentation>
+                     <appinfo>
+                        <targetElement xmlns="http://www.opengis.net/gml/3.2">xwp:WP_GewaesserRessource</targetElement>
+                     </appinfo>
+                  </annotation>
+               </element>
+            </sequence>
+         </extension>
+      </complexContent>
+   </complexType>
+   <element name="WP_PotenzialWaermepumpe"
+            substitutionGroup="xwp:WP_Flaechenobjekt"
+            type="xwp:WP_PotenzialWaermepumpeType">
+      <annotation>
+         <documentation>Eignung der Gebäude eines Gebiets für alternative Wärmepumpenarten</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_PotenzialWaermepumpeType">
+      <complexContent>
+         <extension base="xwp:WP_FlaechenobjektType">
+            <sequence>
+               <element maxOccurs="unbounded"
+                        name="eignung"
+                        type="xwp:WP_WaermepumpeneignungPropertyType">
+                  <annotation>
+                     <documentation>Eignung von Gebäuden für verschiedene Arten von Wärmepumpen</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -2217,9 +2843,19 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
       <complexContent>
          <extension base="xwp:WP_GeometrieobjektType">
             <sequence>
-               <element name="potenzielleKapazitaet" type="gml:MeasureType">
+               <element name="speicherart" type="string">
                   <annotation>
-                     <documentation>Potenzielle maximal speicherbare Wärmemenge (Erzeugernutzwärme)</documentation>
+                     <documentation>Art des Wärmespeichers</documentation>
+                  </annotation>
+               </element>
+               <element name="potenzielleKapazitaet" type="string">
+                  <annotation>
+                     <documentation>Potenzielle maximal speicherbare Wärmemenge als Zahl oder Spanne in MWh oder als Schätzwert. Es handelt sich um eine grobe Potenzialangabe, nicht um eine belastbare Planungsgröße. Die Angaben mehrerer Objekte dürfen nicht addiert werden.</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="hinweis" type="string">
+                  <annotation>
+                     <documentation>Textlicher Hinweis, Erläuterung</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -2244,54 +2880,50 @@ Siehe:  WP_Energieeinsparpotenzialgebiet</documentation>
                </element>
                <element minOccurs="0" name="regionalSchluessel" type="string">
                   <annotation>
-                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde (Attribut istGemeinsamerWaermeplan = true)</documentation>
+                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde. Nur erforderlich bei separater Erfassung eines gemeinsamen Wärmeplans.</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
                         name="waermebedarfsreduktionGebaeude"
-                        type="gml:MeasureType">
+                        type="xwp:WP_BedarfsreduktionGesamtPropertyType">
                   <annotation>
-                     <documentation>Potenziale zur Energieeinsparung durch Wärmebedarfsreduktion von Gebäuden (Erzeugernutzwärme) nach Anlage 2 Abschnitt II und § 16 Abs. 2 WPG (Zieljahr gegenüber Basisjahr).</documentation>
+                     <documentation>Potenziale zur Energieeinsparung durch Wärmebedarfsreduktion von Gebäuden nach Anlage 2 Abschnitt II und § 16 Abs. 2 WPG (Zieljahr gegenüber Basisjahr). Die Reduktion bezieht sich auf die jeweils angegebene Bilanzgrenze. Der zugehörige Ausgangswert ist in WP_Energiebilanz im Attribut waermeverbrauchBedarfGebaeude mit derselben Bilanzgrenze und Gebäudenutzung anzugeben.</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
-                        name="neWaermebedarfsreduktionGebaeude"
-                        type="gml:MeasureType">
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
+                        name="sanierungsrate"
+                        type="xwp:WP_SanierungAngabenPropertyType">
                   <annotation>
-                     <documentation>Potenziale zur Energieeinsparung durch Wärmebedarfsreduktion von Gebäuden (Nutzenergie) nach Anlage 2 Abschnitt II und § 16 Abs. 2 WPG (Zieljahr gegenüber Basisjahr).</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="eeWaermebedarfsreduktionGebaeude"
-                        type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Potenziale zur Energieeinsparung durch Wärmebedarfsreduktion von Gebäuden (Endenergie) nach Anlage 2 Abschnitt II und § 16 Abs. 2 WPG (Zieljahr gegenüber Basisjahr).</documentation>
+                     <documentation>Angenommene Sanierungsrate für das gesamte beplante Gebiet. Bei nichtlinearer Sanierungsrate sind Angaben je Zeitraum erforderlich.</documentation>
                   </annotation>
                </element>
                <element maxOccurs="unbounded"
                         name="erneuerbareEnergienAbwaerme"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
+                        type="xwp:WP_EnergietraegerMengePropertyType">
                   <annotation>
-                     <documentation>Potenziale erneuerbarer Energien (EE) und unvermeidbarer Abwärme zur Wärmeversorgung nach Energieträgern nach Anlage 2 Abschnitt II und § 16 Abs. 1 WPG&#xD;
-Konformitätsbedingungen: zulässige Enumerationswerte 12003, 2000 bis 32004, 40001, 4100, ab 5000</documentation>
+                     <documentation>Potenziale erneuerbarer Energien (EE) und unvermeidbarer Abwärme zur Wärmeversorgung nach Energieträgern nach Anlage 2 Abschnitt II und § 16 Abs. 1 WPG.&#xD;
+Die Liste WP_Energietraeger ist auf die erneuerbaren Energieträger (EE) einschzuschränken. &#xD;
+Strom (6000): lokal erzeugter EE-Strom (Windkraft, Wasserkraft, PV) und Strom aus erneuerbarer KWK	.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="technischeSynergieeffekte" type="boolean">
                   <annotation>
-                     <documentation>Es wurden technische Synergieeffekte identfiziet = true. &#xD;
-Technische Synergieeffekte entstehen durch die gemeinsame Nutzung oder Integration von Infrastrukturen und Technologien, die Effizienzsteigerungen und Kosteneinsparungen bei der Wärmeversorgung ermöglichen. Dazu zählen bspw. die Nutzung lokaler Erneuerbarer Energiequellen zur Wärmeerzeugung oder die Nutzung der Vorteile der Sektorkopplung. (Anforderung gilt für Gemeindegebiet mit mehr als 45.000 Einwohnern, WPG § 21)</documentation>
+                     <documentation>Es wurden technische Synergieeffekte identifiziert = true. Default = false.&#xD;
+Gemeinsame Nutzung oder Integration von Infrastrukturen und Technologien, die Effizienzsteigerungen und Kosteneinsparungen bei der Wärmeversorgung ermöglichen (z.B. Nutzung lokaler Erneuerbarer Energiequellen zur Wärmeerzeugung oder die Nutzung der Vorteile der Sektorkopplung).</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="organisatorischeSynergieeffekte" type="boolean">
                   <annotation>
-                     <documentation>Es wurden organisatorische Synergieeffekte identfiziet = true. &#xD;
-Organisatorische Synergieeffekte beziehen sich auf die Zusammenarbeit und Koordination zwischen verschiedenen Akteuren und Institutionen, die zu einer besseren Planung, Steuerung und Umsetzung von Wärmeprojekten führt. Beispiele können die Bündelung von Ressourcen oder die gemeinsame Durchführung der Bürgerbeteiligung und -information sein. (Anforderung gilt für Gemeindegebiet mit mehr als 45.000 Einwohnern, WPG § 21)</documentation>
+                     <documentation>Es wurden organisatorische Synergieeffekte identfiziet = true. Default = false.&#xD;
+Zusammenarbeit und Koordination zwischen verschiedenen Akteuren und Institutionen, die zu einer besseren Planung, Steuerung und Umsetzung von Wärmeprojekten führt (z.B. Bündelung von Ressourcen, gemeinsame Durchführung der Bürgerbeteiligung und -information).</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="finanzielleSynergieeffekte" type="boolean">
                   <annotation>
-                     <documentation>Es wurden finanzielle Synergieeffekte identfiziet = true. &#xD;
-Finanzielle Synergieeffekte resultieren aus der Bündelung von Ressourcen und Investitionen, die zu einer Reduzierung der Kosten und einer verbesserten Wirtschaftlichkeit der Wärmeversorgung führen. Dazu zählen u.a. die gemeinsame Fördermittelakquise oder Förderung und Umsetzung von Energieeffizienzmaßnahmen in privaten und gewerblichen Gebäuden. (Anforderung gilt für Gemeindegebiet mit mehr als 45.000 Einwohnern, WPG § 21)</documentation>
+                     <documentation>Es wurden finanzielle Synergieeffekte identfiziet = true. Default = false.&#xD;
+Bündelung von Ressourcen und Investitionen, die zu einer Reduzierung der Kosten und einer verbesserten Wirtschaftlichkeit der Wärmeversorgung führen (z.B. gemeinsame Fördermittelakquise, Förderung und Umsetzung von Energieeffizienzmaßnahmen in privaten und gewerblichen Gebäuden).</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
@@ -2299,7 +2931,7 @@ Finanzielle Synergieeffekte resultieren aus der Bündelung von Ressourcen und In
                         type="boolean">
                   <annotation>
                      <documentation>Es wurden Erneuerbare-Energie-Gemeinschaften berücksichtigt  = true. &#xD;
-Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemeinschaften oder anderer von den Verbrauchern ausgehender Initiativen enthalten, die aktiv zur Umsetzung lokaler Projekte im Bereich Wärmeversorgung beitragen können (Anforderung gilt für Gemeindegebiet mit mehr als 45.000 Einwohnern)</documentation>
+Bewertung der Rolle von Erneuerbare-Energie-Gemeinschaften oder anderer von den Verbrauchern ausgehender Initiativen, die aktiv zur Umsetzung lokaler Projekte im Bereich Wärmeversorgung beitragen können.</documentation>
                   </annotation>
                </element>
                <element name="gehoertZuPlan" type="gml:ReferenceType">
@@ -2314,6 +2946,111 @@ Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemei
             </sequence>
          </extension>
       </complexContent>
+   </complexType>
+   <simpleType name="WP_ReportingDatenType">
+      <annotation>
+         <documentation>Listeneinträge zur Übermittlung der Reporting-Daten</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Der Plan enthält aggregierte Daten in den Objektarten: WP_Energiebilanz, WP_WaermeinfrastrukturAggregiert, WP_PotenzialanalyseAggregiert, WP_Massnahmen</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Die Reporting-Daten werden/wurden getrennt im Excel-Template des KWW übermittelt</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Die Reporting-Daten werden/wurden getrennt in einem Template eines Bundeslandes übermittelt</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>Die Planinstanz enthält ausschließlich aggregierte Daten wie unter "Planinstanz". Der Plan hat keinen WP_Bereich und enthält keine Raumobjekte.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9000">
+            <annotation>
+               <documentation>Die Planinstanz enthält keine aggregierten Daten. (Plan ist in Entwurfsstadien oder hat eine gesetzliche Grundlage, die keine aggregierten Daten verlangt)</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9999">
+            <annotation>
+               <documentation>Sonstiges</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <simpleType name="WP_RueckkuehlungArtType">
+      <annotation>
+         <documentation>Arten der Rückkühlung in einer Kälteanlage</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Wärmeabgabe ohne Wasserverbrauch über Trockenkühler</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Wärmeabgabe unter Wasserverbrauch über Nass- oder Hybridkühler</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Wärmeabgabe an ein Oberflächengewässer</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>Wärmeabgabe an das Grundwasser über Förder- und Schluckbrunnen</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5000">
+            <annotation>
+               <documentation>Wärmeabgabe über ein Kältenetz, über das der Großverbraucher nur die Kälte bezieht und keine eigene Rückkühlung betreibt.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9999">
+            <annotation>
+               <documentation>Sonstige Rückkühlung</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <element name="WP_SanierungAngaben"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_SanierungAngabenType">
+      <annotation>
+         <documentation>Erfassung der Sanierungsrate</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_SanierungAngabenType">
+      <sequence>
+         <element name="sanierungsrate" type="gml:MeasureType">
+            <annotation>
+               <documentation>Angenommene jährliche Sanierungsrate</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="sanierungszeitraum" type="xwp:WP_ZeitraumType">
+            <annotation>
+               <documentation>Zeitraum der angegegebenen Sanierungsrate. Keine Angabe bedeutet, dass eine linieare Sanierungsrate bis zum Zieljahr angenommen wird.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="sanierungstiefe" type="string">
+            <annotation>
+               <documentation>Textliche Erläuterung zu den Annahmen der Sanierungstiefe</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_SanierungAngabenPropertyType">
+      <sequence>
+         <element ref="xwp:WP_SanierungAngaben"/>
+      </sequence>
    </complexType>
    <simpleType name="WP_SchutzgebietTypType">
       <annotation>
@@ -2370,31 +3107,14 @@ Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemei
                <documentation>Gesetzlich geschütztes Biotop (Bundesnaturschutzgesetz - BNatSchG)</documentation>
             </annotation>
          </enumeration>
+         <enumeration value="9000">
+            <annotation>
+               <documentation>Trifft nicht zu (bei sonstigem Ausschluss)</documentation>
+            </annotation>
+         </enumeration>
          <enumeration value="9999">
             <annotation>
                <documentation>Sonstiges Schutzgebiet</documentation>
-            </annotation>
-         </enumeration>
-      </restriction>
-   </simpleType>
-   <simpleType name="WP_StatusType">
-      <annotation>
-         <documentation>Statusformen für Infrastruktur und Großverbraucher</documentation>
-      </annotation>
-      <restriction base="string">
-         <enumeration value="1000">
-            <annotation>
-               <documentation>Wärmenetz in Betrieb oder bestehender Großverbraucher</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="2000">
-            <annotation>
-               <documentation>in Planung befindliches oder genehmigtes Wärmenetz</documentation>
-            </annotation>
-         </enumeration>
-         <enumeration value="3000">
-            <annotation>
-               <documentation>potenzieller Großverbraucher oder potenzielles Wärmenetz</documentation>
             </annotation>
          </enumeration>
       </restriction>
@@ -2425,7 +3145,7 @@ Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemei
             substitutionGroup="gml:AbstractFeature"
             type="xwp:WP_TextAbschnittType">
       <annotation>
-         <documentation>Ein Abschnitt der textlich formulierten Inhalte  des Plans</documentation>
+         <documentation>Ein Abschnitt der textlich formulierten Inhalte  des Wärmeplans</documentation>
       </annotation>
    </element>
    <complexType name="WP_TextAbschnittType">
@@ -2446,7 +3166,7 @@ Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemei
                         name="refText"
                         type="xwp:WP_ExterneReferenzPropertyType">
                   <annotation>
-                     <documentation>Referenz auf ein externes Dokument, das den zugehörigen Textabschnitt enthält.</documentation>
+                     <documentation>Referenz auf ein externes Dokument, das den zugehörigen Textabschnitt enthält</documentation>
                   </annotation>
                </element>
                <element name="gehoertZuPlan" type="gml:ReferenceType">
@@ -2463,25 +3183,40 @@ Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemei
       </complexContent>
    </complexType>
    <element abstract="true"
-            name="WP_ThermischeNetze"
+            name="WP_ThermischesNetz"
             substitutionGroup="xwp:WP_Flaechenobjekt"
-            type="xwp:WP_ThermischeNetzeType">
+            type="xwp:WP_ThermischesNetzType">
       <annotation>
-         <documentation>Oberklasse für Wärme- und Kältenetze</documentation>
+         <documentation>Abstrakte Oberklasse für Wärme- und Kältenetze</documentation>
       </annotation>
    </element>
-   <complexType abstract="true" name="WP_ThermischeNetzeType">
+   <complexType abstract="true" name="WP_ThermischesNetzType">
       <complexContent>
          <extension base="xwp:WP_FlaechenobjektType">
             <sequence>
                <element minOccurs="0" name="netzID" type="string">
                   <annotation>
-                     <documentation>ID des Netzes (kann in WP_EnergieBaublock referenziert werden)</documentation>
+                     <documentation>Eindeutige Kennung des Netzes. Bei Wärmenetzen (WP_Waermenetz) wird sie von WP_Energiebaublock/refWaermeNetzID referenziert.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="name" type="string">
                   <annotation>
-                     <documentation>Natürliche oder juristische Person, die die tatsächliche Herrschaft über das Wärme-/Kältenetz ausübt, seine Arbeitsweise eigenverantwortlich bestimmt und es auf eigene Rechnung nutzt, ohne notwendigerweise Eigentümer zu sein.</documentation>
+                     <documentation>Name des Netzes, z.B. eines Teilbereiches</documentation>
+                  </annotation>
+               </element>
+               <element name="status" type="xwp:WP_NetzStatusType">
+                  <annotation>
+                     <documentation>Errichtungsstatus des Netzes</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="inbetriebnahmeJahr" type="string">
+                  <annotation>
+                     <documentation>Jahr der Inbetriebnahme</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="geplanteInbetriebZeit" type="string">
+                  <annotation>
+                     <documentation>Jahr (JJJJ) oder Zeitraum (JJJJ-JJJJ) einer geplanten Inbetriebnahme</documentation>
                   </annotation>
                </element>
                <element minOccurs="0" name="betreiber" type="string">
@@ -2491,8 +3226,7 @@ Gemäß WPG §21 (2) soll eine Bewertung der Rolle von Erneuerbare-Energie-Gemei
                </element>
                <element minOccurs="0" name="medium" type="xwp:WP_TransportmediumType">
                   <annotation>
-                     <documentation>Medium des Waerme- und Kältenetzes&#xD;
-Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
+                     <documentation>Medium des Wärme- oder Kältenetzes</documentation>
                   </annotation>
                </element>
                <element name="laenge" type="gml:MeasureType">
@@ -2511,7 +3245,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
    </complexType>
    <simpleType name="WP_TransportmediumType">
       <annotation>
-         <documentation>Liste der Medien in Wärme und Kältenetzen</documentation>
+         <documentation>Liste der Medien in Wärme- und Kältenetzen</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
@@ -2545,7 +3279,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_TreibhausgasemissionenType">
       <annotation>
-         <documentation>Datentyp für die Erfassung der jährlichen Treibhausgasemissionen der gesamten Wärmeversorgung nach Energieträgern und Sektoren</documentation>
+         <documentation>Jährliche Treibhausgasemissionen der gesamten Wärmeversorgung nach Energieträgern und Sektoren</documentation>
       </annotation>
    </element>
    <complexType name="WP_TreibhausgasemissionenType">
@@ -2591,7 +3325,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_TreibhausgasemissionenSektorType">
       <annotation>
-         <documentation>Datentyp zur Erfassung Erfassung der jährlichen Treibhausgasemissionen der Wärmeversorgung nach Sektoren</documentation>
+         <documentation>Jährliche Treibhausgasemissionen der Wärmeversorgung nach Sektoren</documentation>
       </annotation>
    </element>
    <complexType name="WP_TreibhausgasemissionenSektorType">
@@ -2628,55 +3362,49 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          <element ref="xwp:WP_TreibhausgasemissionenSektor"/>
       </sequence>
    </complexType>
-   <element name="WP_VerbundenerPlan"
-            substitutionGroup="gml:AbstractObject"
-            type="xwp:WP_VerbundenerPlanType">
-      <annotation>
-         <documentation>Spezifikation eines anderen Wärmeplans, der mit dem Ausgangsplan verbunden ist und von diesem geändert wird.</documentation>
-      </annotation>
-   </element>
-   <complexType name="WP_VerbundenerPlanType">
-      <sequence>
-         <element minOccurs="0" name="planName" type="string">
-            <annotation>
-               <documentation>Name (Attribut "name" von "WP_Plan") des verbundenen Plans.</documentation>
-            </annotation>
-         </element>
-         <element minOccurs="0" name="nummer" type="string">
-            <annotation>
-               <documentation>Nummer (Attribut "nummer" von "WP_Plan") des verbundenen Plans</documentation>
-            </annotation>
-         </element>
-      </sequence>
-   </complexType>
-   <complexType name="WP_VerbundenerPlanPropertyType">
-      <sequence>
-         <element ref="xwp:WP_VerbundenerPlan"/>
-      </sequence>
-   </complexType>
    <simpleType name="WP_VerfahrenArtType">
       <annotation>
-         <documentation>Verfahrensarten der Wärmeplanung</documentation>
+         <documentation>Verfahrensarten der Wärmeplanung nach dem WPG</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
             <annotation>
-               <documentation>Regelverfahren</documentation>
+               <documentation>Regelverfahren gemäß WPG</documentation>
             </annotation>
          </enumeration>
          <enumeration value="2000">
             <annotation>
-               <documentation>Kleine Wärmeplanung gemäß § 22 a WPG</documentation>
+               <documentation>Kleine Wärmeplanung gemäß § 22a und 22b WPG</documentation>
             </annotation>
          </enumeration>
-         <enumeration value="3000">
+         <enumeration value="3100">
             <annotation>
-               <documentation>Vereinfachtes Verfahren gemäß § 22 WPG</documentation>
+               <documentation>Verkürzte Wärmeplanung  gemäß § 14 Abs. 4 WPG für das beplante Gebiet</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3200">
+            <annotation>
+               <documentation>Verkürzte Wärmeplanung gemäß § 14 Abs. 4 WPG für ein Teilgebiet</documentation>
             </annotation>
          </enumeration>
          <enumeration value="4000">
             <annotation>
-               <documentation>Für das beplante Gebiet oder ein Teilgebiet wurde eine verkürzte Wärmeplanung  gemäß § 14 Abs. 4 WPG</documentation>
+               <documentation>Vereinfachtes Verfahren gemäß § 22 WPG</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5100">
+            <annotation>
+               <documentation>Vereinfachtes Verfahren gemäß § 22 WPG und verkürzte Wärmeplanung gemäß § 14 Abs. 4 WPG für das beplante Gebiet</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="5200">
+            <annotation>
+               <documentation>Vereinfachtes Verfahren gemäß § 22 WPG und verkürzte Wärmeplanung gemäß § 14 Abs. 4 WPG für ein Teilgebiet</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9000">
+            <annotation>
+               <documentation>Pläne, die nicht nach dem WPG oder dem Landesrecht zur Ausführung des WPG erstellt wurden und für die daher keine Verfahrensart festgelegt ist</documentation>
             </annotation>
          </enumeration>
       </restriction>
@@ -2685,7 +3413,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_VersorgungsgebieteAggregiertType">
       <annotation>
-         <documentation>Datentyp für die Erfassung der Wärmeversorgungsgebiete für das Zieljahr</documentation>
+         <documentation>Aggregiere Angaben zu Wärmeversorgungsgebieten und Eignungsstufen für das Zieljahr</documentation>
       </annotation>
    </element>
    <complexType name="WP_VersorgungsgebieteAggregiertType">
@@ -2697,7 +3425,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          </element>
          <element name="eignungsstufe" type="xwp:WP_EignungsstufeType">
             <annotation>
-               <documentation>Auswahl der Eignungsstufe</documentation>
+               <documentation>Auswahl der Eignungsstufe (Prüfgebiete mit Wert 5000 belegen)</documentation>
             </annotation>
          </element>
          <element minOccurs="0" name="anzahlGebiete" type="integer">
@@ -2710,9 +3438,9 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                <documentation>Gesamtfläche der Gebiete</documentation>
             </annotation>
          </element>
-         <element name="endenergieverbrauch" type="gml:MeasureType">
+         <element name="endenergie" type="gml:MeasureType">
             <annotation>
-               <documentation>Endenergieverbrauch der Gebiete</documentation>
+               <documentation>Endenergieverbrauch/-bedarf der Gebiete</documentation>
             </annotation>
          </element>
       </sequence>
@@ -2734,17 +3462,17 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          </enumeration>
          <enumeration value="2000">
             <annotation>
-               <documentation>Versorgung durch Biogas</documentation>
+               <documentation>Gasförmige Biomasse im Sinne des WPG, insbesondere Biogas, Biomethan, Deponiegas und Klärgas</documentation>
             </annotation>
          </enumeration>
          <enumeration value="3000">
             <annotation>
-               <documentation>Versorgung durch Wasserstoff</documentation>
+               <documentation>Wasserstoff unabhängig vom Herstellungsverfahren (grüner, blauer, oranger und türkiser Wasserstoff im Sinne von § 3 WPG)</documentation>
             </annotation>
          </enumeration>
          <enumeration value="4000">
             <annotation>
-               <documentation>Versorgung durch Wasserstoffderivate</documentation>
+               <documentation>Aus Wasserstoff hergestellte Derivate, insbesondere synthetisches Methan</documentation>
             </annotation>
          </enumeration>
          <enumeration value="5000">
@@ -2757,45 +3485,28 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                <documentation>Leitungsgebundene Kälte</documentation>
             </annotation>
          </enumeration>
+         <enumeration value="7000">
+            <annotation>
+               <documentation>Umstellungsziel: Versorgung ohne Netzanschluss</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9998">
+            <annotation>
+               <documentation>Unbekannte leitungsgebundene Versorgung</documentation>
+            </annotation>
+         </enumeration>
          <enumeration value="9999">
             <annotation>
-               <documentation>Sonstige Versorgung</documentation>
+               <documentation>Sonstige Versorgung (z.B. Grubengas)</documentation>
             </annotation>
          </enumeration>
       </restriction>
    </simpleType>
-   <element name="WP_WaermeKaelteNetz"
-            substitutionGroup="xwp:WP_ThermischeNetze"
-            type="xwp:WP_WaermeKaelteNetzType">
-      <annotation>
-         <documentation>Informationen zum integrierten Wärme- und Kältenetz entsprechend WPG Anlage 2 I.2.8.a).</documentation>
-      </annotation>
-   </element>
-   <complexType name="WP_WaermeKaelteNetzType">
-      <complexContent>
-         <extension base="xwp:WP_ThermischeNetzeType">
-            <sequence>
-               <element name="inbetriebnahmeJahr" type="integer">
-                  <annotation>
-                     <documentation>Jahr der Inbetriebnahme</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="energietraeger"
-                        type="xwp:WP_EnergietraegerType">
-                  <annotation>
-                     <documentation>Art der Energieträger der Kälteerzeugung</documentation>
-                  </annotation>
-               </element>
-            </sequence>
-         </extension>
-      </complexContent>
-   </complexType>
    <element name="WP_WaermeerzeugerAngaben"
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_WaermeerzeugerAngabenType">
       <annotation>
-         <documentation>Datentyp für die Erfassung von Informationen zu dezentralen Wärmeerzeugern</documentation>
+         <documentation>Bestandsdaten von Wärmeerzeugern nach Erzeugertyp, der den eingesetzten Energieträger einschließt</documentation>
       </annotation>
    </element>
    <complexType name="WP_WaermeerzeugerAngabenType">
@@ -2831,7 +3542,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_WaermeerzeugerAnzahlType">
       <annotation>
-         <documentation>Datentyp  der dezentralen Wärmeerzeuger ( einschließlich Hausübergabestationen) und der eingesetzten Energieträger</documentation>
+         <documentation>Anzahl von Wärmeerzeugern nach Erzeugertyp, der den eingesetzten Energieträger einschließt</documentation>
       </annotation>
    </element>
    <complexType name="WP_WaermeerzeugerAnzahlType">
@@ -2843,7 +3554,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          </element>
          <element name="anzahl" type="integer">
             <annotation>
-               <documentation>Anteil des jährlichen Energieverbrauchs in Prozent</documentation>
+               <documentation>Anzahl der Wärmeerzeuger</documentation>
             </annotation>
          </element>
       </sequence>
@@ -2915,7 +3626,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          </enumeration>
          <enumeration value="6000">
             <annotation>
-               <documentation>Oberkategrie von Heizungen, die mit Biomasse befeuert werden.</documentation>
+               <documentation>Oberkategorie von Heizungen, die mit Biomasse befeuert werden</documentation>
             </annotation>
          </enumeration>
          <enumeration value="60001">
@@ -2955,7 +3666,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          </enumeration>
          <enumeration value="9999">
             <annotation>
-               <documentation>Sonstige dezentrale Wärmeerzeungsanlage</documentation>
+               <documentation>Sonstige oder unbekannte dezentrale Wärmeerzeugungsanlage</documentation>
             </annotation>
          </enumeration>
       </restriction>
@@ -2978,7 +3689,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                </element>
                <element minOccurs="0" name="regionalSchluessel" type="string">
                   <annotation>
-                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde (Attribut istGemeinsamerWaermeplan = true)</documentation>
+                     <documentation>Amtlicher Regionalschlüssel der betreffenden Gemeinde. Nur erforderlich bei separater Erfassung eines gemeinsamen Wärmeplans.</documentation>
                   </annotation>
                </element>
                <element name="betrachtungszeitpunkt"
@@ -2995,18 +3706,12 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                      <documentation>Anzahl dezentraler Wärmeerzeuger, einschließlich Hausübergabestationen, nach Art der Wärmeerzeuger einschließlich des eingesetzten Energieträgers</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
-                        name="waermenetzeBestand"
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
+                        name="waermenetze"
                         type="xwp:WP_WaermenetzeGesamtPropertyType">
                   <annotation>
-                     <documentation>Wärmenetze im Bestand</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="waermenetzePlanung"
-                        type="xwp:WP_WaermenetzeGesamtPropertyType">
-                  <annotation>
-                     <documentation>Wärmenetze in Planung oder genehmigt</documentation>
+                     <documentation>Anzahl und Trassenlänge der Wärmenetze zum Betrachtungszeitpunkt. Im Basisjahr getrennt nach bestehend und in Planung/genehmigt, sonst als Gesamtzustand.</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
@@ -3020,21 +3725,15 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                         name="gebaeudeAnschlussGasnetz"
                         type="xwp:WP_GebaeudeNetzanschlussPropertyType">
                   <annotation>
-                     <documentation>Gebäude mit Anschluss an ein Gasnetz</documentation>
+                     <documentation>Anzahl und Anteil der an das Gasnetz angeschlossenen Gebäude zum Betrachtungszeitpunkt. Im Basisjahr bestehend, sonst als Gesamtzustand</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0"
-                        name="gebaeudeAnschlussWaermenetzBestand"
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
+                        name="gebaeudeAnschlussWaermenetz"
                         type="xwp:WP_GebaeudeNetzanschlussPropertyType">
                   <annotation>
-                     <documentation>Bestand der Gebäude mit Anschluss an Wärmenetze</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
-                        name="gebaeudeAnschlussWaermenetzPlanung"
-                        type="xwp:WP_GebaeudeNetzanschlussPropertyType">
-                  <annotation>
-                     <documentation>Gebäude mit Anschluss an geplante Wärmenetze</documentation>
+                     <documentation>Anzahl und Anteil der an ein Wärmenetz angeschlossenen Gebäude zum Betrachtungszeitpunkt. Im Basisjahr getrennt nach bestehend und in Planung/genehmigt, sonst als Gesamtzustand</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
@@ -3044,16 +3743,11 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                      <documentation>Informationen zum Gebäudebestand</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="sanierungsrate" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Informationen zum Gebäudebestand</documentation>
-                  </annotation>
-               </element>
                <element minOccurs="0"
                         name="bedarfGruenesMethanZieljahr"
                         type="gml:MeasureType">
                   <annotation>
-                     <documentation>Bedarf an grünem Methan für das Zieljahr nach § 28 Abs. 5 WPG</documentation>
+                     <documentation>Bedarf an grünem Methan für das Zieljahr nach § 28 Abs. 4 WPG</documentation>
                   </annotation>
                </element>
                <element maxOccurs="unbounded"
@@ -3061,7 +3755,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                         name="waermeversorgungsgebieteZieljahr"
                         type="xwp:WP_VersorgungsgebieteAggregiertPropertyType">
                   <annotation>
-                     <documentation>Aggregiere Angaben zu den Wärmeversorgungsgebiete für das Zieljahr. Die Angaben erfolgen für die geplante Versorgungsart, nacheinander kombiniert mit den Eignungsstufen.</documentation>
+                     <documentation>Aggregiere Angaben zu den Wärmeversorgungsgebiete für das Zieljahr. Die Angaben erfolgen für jeweils für die geplante Versorgungsart kombiniert mit der Eignungsstufe.</documentation>
                   </annotation>
                </element>
                <element name="gehoertZuPlan" type="gml:ReferenceType">
@@ -3093,7 +3787,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                      <documentation>Jährlicher Wärmeverbrauch oder Wärmebedarf aller Objekte innerhalb eines Leitungsabschnitts</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="waermelinienDichte" type="gml:MeasureType">
+               <element name="waermelinienDichte" type="gml:MeasureType">
                   <annotation>
                      <documentation>Quotient aus Wärmeverbrauch/-bedarf der Objekte  innerhalb eines Leitungsabschnitts und der Länge dieses Leitungsabschnitts</documentation>
                   </annotation>
@@ -3108,36 +3802,27 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
       </complexContent>
    </complexType>
    <element name="WP_Waermenetz"
-            substitutionGroup="xwp:WP_ThermischeNetze"
+            substitutionGroup="xwp:WP_ThermischesNetz"
             type="xwp:WP_WaermenetzType">
       <annotation>
-         <documentation>Informationen zum Wärmenetz entsprechend WPG Anlage 2 I.2.8.a).</documentation>
+         <documentation>Informationen zum Wärmenetz entsprechend WPG Anlage 2 I.2.8</documentation>
       </annotation>
    </element>
    <complexType name="WP_WaermenetzType">
       <complexContent>
-         <extension base="xwp:WP_ThermischeNetzeType">
+         <extension base="xwp:WP_ThermischesNetzType">
             <sequence>
-               <element name="status" type="xwp:WP_StatusType">
-                  <annotation>
-                     <documentation>Errichtungsstatus des Wärmenetzes</documentation>
-                  </annotation>
-               </element>
                <element minOccurs="0" name="temperatur" type="gml:MeasureType">
                   <annotation>
-                     <documentation>Temperatur (Mandatorisch bei Bestandsnetzen)</documentation>
+                     <documentation>Temperatur</documentation>
                   </annotation>
                </element>
-               <element minOccurs="0" name="geplanteInbetriebZeit" type="string">
-                  <annotation>
-                     <documentation>Jahr oder Zeitraum einer geplanten Inbetriebnahme</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0"
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
                         name="eeNachEnergietraeger"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
+                        type="xwp:WP_EnergietraegerMengePropertyType">
                   <annotation>
-                     <documentation>Jährlicher Endenergieverbrauch oder Bedarf nach Energieträgern (für Status "Bestehend")</documentation>
+                     <documentation>Jährlicher Endenergieverbrauch oder Bedarf nach Energieträgern für die Erzeugung von Wärme</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -3148,11 +3833,16 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_WaermenetzeGesamtType">
       <annotation>
-         <documentation>Datentyp mit Informationen zu den Wärmenetzen</documentation>
+         <documentation>Aggregierte Angaben zu allen Wärmenetzen</documentation>
       </annotation>
    </element>
    <complexType name="WP_WaermenetzeGesamtType">
       <sequence>
+         <element name="status" type="xwp:WP_NetzStatusType">
+            <annotation>
+               <documentation>Status der Angabe (bestehend, in Planung/genehmigt oder Gesamtzustand)</documentation>
+            </annotation>
+         </element>
          <element name="anzahlNetze" type="integer">
             <annotation>
                <documentation>Anzahl der Wärmenetze</documentation>
@@ -3170,11 +3860,79 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          <element ref="xwp:WP_WaermenetzeGesamt"/>
       </sequence>
    </complexType>
+   <simpleType name="WP_WaermepumpeArtType">
+      <annotation>
+         <documentation>Arten von Wärmepumpen</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Luft-Wasser-Wärmepumpe auf Basis Umgebungsluft</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>Erdwärmepumpe</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="20001">
+            <annotation>
+               <documentation>Sole-Wasser-Wärmepumpe auf Basis von Erdsonden</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="20002">
+            <annotation>
+               <documentation>Sole-Wasser-Wärmepumpe auf Basis von Erdkollektoren</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>Wasser-Wasser-Wärmepumpe auf Basis Grundwasser</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="9999">
+            <annotation>
+               <documentation>Sonstige Wärmepumpe</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <element name="WP_Waermepumpeneignung"
+            substitutionGroup="gml:AbstractObject"
+            type="xwp:WP_WaermepumpeneignungType">
+      <annotation>
+         <documentation>Eignung einer Wärmepumpenart für die Gebäude des Gebiets, angegeben als Anteil an Gebäuden und Wärmebedarf</documentation>
+      </annotation>
+   </element>
+   <complexType name="WP_WaermepumpeneignungType">
+      <sequence>
+         <element name="waermepumpenart" type="xwp:WP_WaermepumpeArtType">
+            <annotation>
+               <documentation>Art der Wärmepumpe</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="anteilGebauede" type="gml:MeasureType">
+            <annotation>
+               <documentation>Anteil der beheizten Gebäude der Gebietseinheit, für die der Einsatz der angegebenen Wärmepumpenart möglich ist. Bezugsgröße ist die Anzahl aller beheizten Gebäude der Gebietseinheit im Basisjahr.</documentation>
+            </annotation>
+         </element>
+         <element minOccurs="0" name="anteilWaermebedarf" type="gml:MeasureType">
+            <annotation>
+               <documentation>Anteil am jährlichen Wärmebedarf (Erzeugernutzwärme) der Gebietseinheit, der auf die für die angegebene Wärmepumpenart geeigneten Gebäude entfällt. Bezugsgröße ist der Wärmebedarf aller beheizten Gebäude der Gebietseinheit im Basisjahr.</documentation>
+            </annotation>
+         </element>
+      </sequence>
+   </complexType>
+   <complexType name="WP_WaermepumpeneignungPropertyType">
+      <sequence>
+         <element ref="xwp:WP_Waermepumpeneignung"/>
+      </sequence>
+   </complexType>
    <element name="WP_WaermeversorgungArt"
             substitutionGroup="gml:AbstractObject"
             type="xwp:WP_WaermeversorgungArtType">
       <annotation>
-         <documentation>Datentyp zur Erfassung der Endenergie über die Wärmeversorgungsart</documentation>
+         <documentation>Jährliche Endenergie der Wärmeversorgung, getrennt nach Wärmenetzen und dezentraler Versorgung</documentation>
       </annotation>
    </element>
    <complexType name="WP_WaermeversorgungArtType">
@@ -3196,20 +3954,74 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          <element ref="xwp:WP_WaermeversorgungArt"/>
       </sequence>
    </complexType>
+   <element abstract="true"
+            name="WP_Waermeversorgungsgebiet"
+            substitutionGroup="xwp:WP_BeplantesTeilgebiet"
+            type="xwp:WP_WaermeversorgungsgebietType">
+      <annotation>
+         <documentation>Abstrakte Oberklasse für Wärmeversorgungsgebiete. Die Flächeneinteilung kann sich zwischen den Betrachtungszeitpunkten (§ 18 WPG) unterscheiden.</documentation>
+      </annotation>
+   </element>
+   <complexType abstract="true" name="WP_WaermeversorgungsgebietType">
+      <complexContent>
+         <extension base="xwp:WP_BeplantesTeilgebietType">
+            <sequence>
+               <element minOccurs="0" name="istVerkuerzteWaermeplanung" type="boolean">
+                  <annotation>
+                     <documentation>Teilgebiet, für das eine verkürzte Wärmeplanung gemäß § 14 Abs. 4 WPG durchgeführt wurde = true</documentation>
+                  </annotation>
+               </element>
+               <element name="versorgungsart" type="xwp:WP_WaermeversorgungsgebietTypType">
+                  <annotation>
+                     <documentation>Geplante Art der Wärmeversorgung für das betrachtete Gebiet</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="waermeMenge" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Jährlicher Wärmebedarf aller Objekte, die dem Wärmeversorgungsgebiet zugeordnet sind</documentation>
+                  </annotation>
+               </element>
+               <element maxOccurs="unbounded"
+                        minOccurs="0"
+                        name="eeNachEnergietraeger"
+                        type="xwp:WP_EnergietraegerMengePropertyType">
+                  <annotation>
+                     <documentation>Jährlicher Endenergiebedarf für Wärme je Energieträger</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="sanierungsrate" type="gml:MeasureType">
+                  <annotation>
+                     <documentation>Jährliche Sanierungsrate der Gebäude</documentation>
+                  </annotation>
+               </element>
+            </sequence>
+         </extension>
+      </complexContent>
+   </complexType>
    <element name="WP_WaermeversorgungsgebietStuetzjahr"
-            substitutionGroup="xwp:WP_Waermversorgungsgebiet"
+            substitutionGroup="xwp:WP_Waermeversorgungsgebiet"
             type="xwp:WP_WaermeversorgungsgebietStuetzjahrType">
       <annotation>
-         <documentation>Einteilung des beplanten Gebiets in voraussichtliche Wärmeversorgungsgebiete in den Stüztjahren entsprechend WPG Anlage 2 IV.</documentation>
+         <documentation>Einteilung des beplanten Gebiets in voraussichtliche Wärmeversorgungsgebiete in den Stützjahren entsprechend WPG Anlage 2 IV</documentation>
       </annotation>
    </element>
    <complexType name="WP_WaermeversorgungsgebietStuetzjahrType">
       <complexContent>
-         <extension base="xwp:WP_WaermversorgungsgebietType">
+         <extension base="xwp:WP_WaermeversorgungsgebietType">
             <sequence>
                <element name="stuetzjahr" type="xwp:WP_StuetzjahrType">
                   <annotation>
                      <documentation>Stützjahr</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="istUngeeignetWaermenetz" type="boolean">
+                  <annotation>
+                     <documentation>Ergebnis der Eignungsprüfung gemäß § 14 WPG: Gebiet eignet sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wärmenetz = true</documentation>
+                  </annotation>
+               </element>
+               <element minOccurs="0" name="istUngeeignetWasserstoffnetz" type="boolean">
+                  <annotation>
+                     <documentation>Ergebnis der Eignungsprüfung gemäß § 14 WPG: Gebiet eignet sich mit hoher Wahrscheinlichkeit nicht für eine Versorgung durch ein Wasserstoffnetz = true</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -3251,6 +4063,16 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
                <documentation>Beplantes Teilgebiet, das überwiegend nicht über ein Wärme- oder ein Gasnetz versorgt werden soll.</documentation>
             </annotation>
          </enumeration>
+         <enumeration value="30001">
+            <annotation>
+               <documentation>Dezentrale Versorgung im Siedlungsbereich. Entspricht nicht der Abgrenzung von Innen- und Außenbereich nach BauGB und dient ausschließlich zur kartografischen Hervorhebung.</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="30002">
+            <annotation>
+               <documentation>Dezentrale Versorgung in Streulage. Entspricht nicht der Abgrenzung von Innen- und Außenbereich nach BauGB und dient ausschließlich zur kartografischen Hervorhebung.</documentation>
+            </annotation>
+         </enumeration>
          <enumeration value="4000">
             <annotation>
                <documentation>Beplantes Teilgebiet, das nicht in ein voraussichtliches Wärmeversorgungsgebiet eingeteilt werden soll, weil die für eine Einteilung erforderlichen Umstände noch nicht ausreichend bekannt sind oder weil ein erheblicher Anteil der ansässigen Letztverbraucher auf andere Art mit Wärme versorgt werden soll.</documentation>
@@ -3263,7 +4085,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
          </enumeration>
          <enumeration value="40002">
             <annotation>
-               <documentation>Prüfgebiet Wasserstoffnetzgebiet</documentation>
+               <documentation>Prüfgebiet Wasserstoffnetz</documentation>
             </annotation>
          </enumeration>
          <enumeration value="40003">
@@ -3274,7 +4096,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
       </restriction>
    </simpleType>
    <element name="WP_WaermeversorgungsgebietUmsetzung"
-            substitutionGroup="xwp:WP_Waermversorgungsgebiet"
+            substitutionGroup="xwp:WP_Waermeversorgungsgebiet"
             type="xwp:WP_WaermeversorgungsgebietUmsetzungType">
       <annotation>
          <documentation>Einteilung des beplanten Gebiets in voraussichtliche Wärmeversorgungsgebiete zu einem frei wählbaren Zeitpunkt, passend zu Ausbaumaßnahmen der Wärmeversorgung</documentation>
@@ -3282,11 +4104,11 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
    </element>
    <complexType name="WP_WaermeversorgungsgebietUmsetzungType">
       <complexContent>
-         <extension base="xwp:WP_WaermversorgungsgebietType">
+         <extension base="xwp:WP_WaermeversorgungsgebietType">
             <sequence>
                <element name="jahr" type="string">
                   <annotation>
-                     <documentation>Jahr, auf das sich die Einteilgung bezieht</documentation>
+                     <documentation>Jahr, auf das sich die Einteilung in Wärmeversorgungsgebiete bezieht</documentation>
                   </annotation>
                </element>
             </sequence>
@@ -3294,7 +4116,7 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
       </complexContent>
    </complexType>
    <element name="WP_WaermeversorgungsgebietZieljahr"
-            substitutionGroup="xwp:WP_Waermversorgungsgebiet"
+            substitutionGroup="xwp:WP_Waermeversorgungsgebiet"
             type="xwp:WP_WaermeversorgungsgebietZieljahrType">
       <annotation>
          <documentation>Einteilung des beplanten Gebiets in voraussichtliche Wärmeversorgungsgebiete und Zuordnung der Eignungsstufen für die Wärmeversorgungsarten, jeweils für das Zieljahr entsprechend WPG Anlage 2 IV und V (sowie  WPG  § 28  Abs. 2)</documentation>
@@ -3302,30 +4124,27 @@ Konformitätsbedingung: Mandatorisch bei Bestandsnetzen</documentation>
    </element>
    <complexType name="WP_WaermeversorgungsgebietZieljahrType">
       <complexContent>
-         <extension base="xwp:WP_WaermversorgungsgebietType">
+         <extension base="xwp:WP_WaermeversorgungsgebietType">
             <sequence>
                <element minOccurs="0"
                         name="eignungDezentraleVersorgung"
                         type="xwp:WP_EignungsstufeType">
                   <annotation>
-                     <documentation>Eignungsstufen für die dezentrale Versorgung&#xD;
-Konformitätsbedingung: nur optional in der kleinen Wärmeplanung</documentation>
+                     <documentation>Eignungsstufen für die dezentrale Versorgung</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
                         name="eignungWaermenetz"
                         type="xwp:WP_EignungsstufeType">
                   <annotation>
-                     <documentation>Eignungsstufen für Versorgung über ein Wärmenetz&#xD;
-Konformitätsbedingung: nur optional in der kleinen Wärmeplanung</documentation>
+                     <documentation>Eignungsstufen für Versorgung über ein Wärmenetz</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
                         name="eignungWasserstoffnetz"
                         type="xwp:WP_EignungsstufeType">
                   <annotation>
-                     <documentation>Eignungsstufen für Versorgung über ein Wasserstoffnetz&#xD;
-Konformitätsbedingung: nur optional in der kleinen Wärmeplanung</documentation>
+                     <documentation>Eignungsstufen für Versorgung über ein Wasserstoffnetz</documentation>
                   </annotation>
                </element>
                <element minOccurs="0"
@@ -3339,48 +4158,9 @@ Konformitätsbedingung: nur optional in der kleinen Wärmeplanung</documentation
          </extension>
       </complexContent>
    </complexType>
-   <element abstract="true"
-            name="WP_Waermversorgungsgebiet"
-            substitutionGroup="xwp:WP_BeplantesTeilgebiet"
-            type="xwp:WP_WaermversorgungsgebietType">
-      <annotation>
-         <documentation>Abstrakte Oberklasse für Wärmeversorgungsgebiete. Die räumliche Einteilung in konkrete Wärmeversorgungsgebiete für die Betrachtungszeitpunkte ist variabel.</documentation>
-      </annotation>
-   </element>
-   <complexType abstract="true" name="WP_WaermversorgungsgebietType">
-      <complexContent>
-         <extension base="xwp:WP_BeplantesTeilgebietType">
-            <sequence>
-               <element name="versorgungsart" type="xwp:WP_WaermeversorgungsgebietTypType">
-                  <annotation>
-                     <documentation>Geplante Art der Wärmeversorgung für das betrachtete Gebiet</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="waermeMenge" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Jährlicher Wärmebedarf aller Objekte, die dem Wärmeversorgungsgebiet zugeordnet sind</documentation>
-                  </annotation>
-               </element>
-               <element maxOccurs="unbounded"
-                        minOccurs="0"
-                        name="eeNachEnergietraeger"
-                        type="xwp:WP_EndenergieEnergietraegerPropertyType">
-                  <annotation>
-                     <documentation>Jährlicher Endenergiebedarf für Wärme je Energieträger</documentation>
-                  </annotation>
-               </element>
-               <element minOccurs="0" name="sanierungsrate" type="gml:MeasureType">
-                  <annotation>
-                     <documentation>Jährliche Sanierungsrate der Gebäude</documentation>
-                  </annotation>
-               </element>
-            </sequence>
-         </extension>
-      </complexContent>
-   </complexType>
    <simpleType name="WP_ZeitpunktArtType">
       <annotation>
-         <documentation>Bilanzart</documentation>
+         <documentation>Liste von Zeitpunkten</documentation>
       </annotation>
       <restriction base="string">
          <enumeration value="1000">
@@ -3401,6 +4181,33 @@ Konformitätsbedingung: nur optional in der kleinen Wärmeplanung</documentation
          <enumeration value="4000">
             <annotation>
                <documentation>frei wählbares Jahr, passend zu Ausbaumaßnahmen der Wärmeversorgung</documentation>
+            </annotation>
+         </enumeration>
+      </restriction>
+   </simpleType>
+   <simpleType name="WP_ZeitraumType">
+      <annotation>
+         <documentation>Liste von Zeiträumen</documentation>
+      </annotation>
+      <restriction base="string">
+         <enumeration value="1000">
+            <annotation>
+               <documentation>Basisjahr bis 2030</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="2000">
+            <annotation>
+               <documentation>2031 bis 2035</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="3000">
+            <annotation>
+               <documentation>2036 bis 2040</documentation>
+            </annotation>
+         </enumeration>
+         <enumeration value="4000">
+            <annotation>
+               <documentation>2041 bis 2045</documentation>
             </annotation>
          </enumeration>
       </restriction>

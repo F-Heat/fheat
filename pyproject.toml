@@ -49,11 +49,7 @@ solver = [                                   # expert mode: fheat_solver (Pyomo 
 pcst = [                                     # network_mode "pcst": prize-collecting Steiner tree, no MILP solver
     "pcst_fast>=1.0.10",                     # install with --no-binary pcst_fast (C++ compiler): its Linux wheels fail under numpy 2
 ]
-# XWaermeplan export (fheat_core.export.xwp). xplan-tools needs Python 3.13
-# and the GDAL Python binding, which PyPI has no wheel for: install system
-# GDAL first (see README). Pinned to a minor version because XWaermeplan is
-# pre-1.0 and a release can change the generated models.
-xwp = ["xplan-tools>=1.26,<1.27"]
+xwp = ["lxml>=4.9"]                        # XWaermeplan export (fheat_core.export.xwp)
 # DWD temperature year at the planning area (fheat_core.weather.dwd). Not in
 # [full]: polars and pyarrow add about 200 MB. Pinned to a minor version
 # because the wetterdienst API changes often; it needs Python 3.11.

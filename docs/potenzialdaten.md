@@ -34,6 +34,12 @@ Folgerung für die Umsetzung:
 - **TG** und **FF-Solarthermie** kommen aus den NRW-GDBs (2 MB bzw. 63 MB, Zwischenspeicher),
   weil der Puffer um das Gebiet (5 km bzw. 2 km) über die Gemeindegrenze reicht.
 
+Sammelkennung: Gebäude außerhalb aller Baublöcke tragen im Wärmemodell den Namen der Gemeinde als
+`Block_ID` (Steinfurt 109, Münster 598, Ahaus 389, Vreden 228, Barntrup 48 Gebäude; Stand 15.12.2026), und ONG/MTG enthält
+dazu eine Fläche fast über die ganze Gemeinde (Steinfurt 9.985 ha). Dass es ein Sammelwert ist, ist aus den Daten
+geschlossen, nicht aus einer LANUV-Dokumentation. F|Heat behandelt ihn als fehlende Kennung
+(`processing.real_block_ids`: eine echte Kennung enthält Ziffern); die Potenziale folgen dort der Lage des Gebäudes.
+
 ## 2. Quellen und Stände (index.json)
 
 | Datei | Größe | Stand |

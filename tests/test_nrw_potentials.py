@@ -218,6 +218,18 @@ class TestProcessBlocks:
         assert out[cols.BLOCK_ID].iloc[1] == "u2"
         assert pd.isna(out[cols.BLOCK_ID].iloc[2])              # only a building without id
 
+    @pytest.mark.parametrize("collective", ["Steinfurt", None])
+    def test_the_polygon_outside_the_blocks_has_no_id(self, collective):
+        # two buildings outside every block and one of a real block lie in it
+        buildings = gpd.GeoDataFrame(
+            {cols.BLOCK_ID: pd.array(["u1", collective, collective], dtype="string")},
+            geometry=[box(1, 1, 5, 5), box(10, 10, 15, 15), box(20, 20, 25, 25)], crs=CRS)
+        assert pd.isna(pot.process_blocks(_raw_blocks(with_id=False), buildings)[cols.BLOCK_ID].iloc[0])
+
+    def test_the_collective_id_of_the_source_is_no_id(self):
+        out = pot.process_blocks(_raw_blocks().replace({"block_id": {"u2": "Steinfurt"}}))
+        assert out[cols.BLOCK_ID].fillna("-").tolist() == ["u1", "-", "u3"]
+
     def test_without_buildings_no_id(self):
         out = pot.process_blocks(_raw_blocks(with_id=False))
         assert out[cols.BLOCK_ID].isna().all()

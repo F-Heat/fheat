@@ -21,10 +21,9 @@ class XWPExportConfig:
     """What the XWaermeplan export writes beyond the F|Heat results.
 
     ``mode="plan"`` writes a complete WP_Plan with one WP_Bereich and needs
-    every mandatory plan attribute, the decision date included (XWaermeplan
-    0.9.6). ``mode="fragment"`` writes only the WP_Bereich and the map
-    features, for merging into the municipality's plan ``plan_id``; that is
-    the way for a draft that has no decision date yet. Without ``plan_id``
+    every mandatory plan attribute, the decision date only once the plan is
+    decided. ``mode="fragment"`` writes only the WP_Bereich and the map
+    features, for merging into the municipality's plan ``plan_id``. Without ``plan_id``
     the area refers to an id derived from the Regionalschlüssel, which the
     municipality replaces when merging.
     """
@@ -36,9 +35,11 @@ class XWPExportConfig:
     regional_key: Optional[str] = None           # RS (12 digits); overrides the derived one
     procedure: str = "1000"                      # WP_VerfahrenArt, 1000 Regelverfahren
     legal_basis: str = "1000"                    # WP_GesetzlicheGrundlage, 1000 WPG
+    plan_status: Optional[str] = None            # WP_PlanStatus, e.g. 1000 in Bearbeitung, 5000 beschlossen
+    reporting: Optional[str] = None              # WP_ReportingDaten: where the aggregated data are; 9000 none
     target_year: int = 2045                      # WP_Plan.zieljahr
     base_year: Optional[int] = None              # WP_Plan.basisJahrDatenerfassung
-    decision_date: Optional[datetime.date] = None  # WP_Plan.beschlussDatum
+    decision_date: Optional[datetime.date] = None  # WP_Plan.beschlussDatum, for a decided plan
 
     # --- what is written --------------------------------------------------
     mode: str = "plan"                           # "plan" | "fragment"
@@ -47,39 +48,33 @@ class XWPExportConfig:
     area_name: str = "F|Heat"                    # WP_Bereich.name
 
     # --- WP_Waermenetz ----------------------------------------------------
-    network_status: str = "3000"                 # WP_Status, 3000 potenziell
+    network_status: str = "3000"                 # WP_NetzStatus, 3000 potenziell
     network_medium: str = "1000"                 # WP_Transportmedium, 1000 Wasser
     # m around every edge of a network (route, house and source connections);
     # None = buffer_distance of the default FHeatConfig. Pass the calculation's
     # own buffer_distance when it differs.
     network_buffer: Optional[float] = None
-    # WP_Energietraeger of the heat source. Set, eeNachEnergietraeger gets the
-    # heat fed into the network (demand + losses). The schema describes the
-    # attribute for existing networks; None = not written.
-    source_energy_carrier: Optional[str] = None
 
-    # --- supply areas (from the suitability polygons) ---------------------
+    # --- supply areas (the planning areas) --------------------------------
     supply_type: str = "40001"                   # WP_WaermeversorgungsgebietTyp, 40001 Prüfgebiet Wärmenetz
     supply_year: str = "zieljahr"                # "zieljahr" or the interim year "2030", "2035", "2040"
     # Lower bounds of the eignungWaermenetz stages 1000/2000/3000 for the heat
     # demand density [MWh/(ha·a)], descending; below the last: 4000, e.g.
     # (415, 175, 70) after the KEA-BW guideline. Only for supply types other
-    # than Prüfgebiet outside the simplified procedure; there every stage is
-    # 5000 "no statement" (E2). None = no eignungWaermenetz: the suitability
-    # polygons are buffered and dissolved parcels, so their density is not the
-    # block density the guideline thresholds refer to (Burgsteinfurt: the
-    # whole network area gets 132 MWh/(ha·a)).
+    # than Prüfgebiet; there every stage is 5000 "no statement" (E2). None =
+    # no eignungWaermenetz: a planning area holds streets and open spaces too,
+    # so its density is not the block density the guideline thresholds refer to.
     suitability_thresholds: Optional[tuple[float, float, float]] = None
 
     _MODES: ClassVar[frozenset] = frozenset({"plan", "fragment"})
-    _OPTIONAL_CODES: ClassVar[frozenset] = frozenset({"source_energy_carrier"})  # None = not written
+    _PLAN_CODES: ClassVar[frozenset] = frozenset({"plan_status", "reporting"})  # None in mode "fragment"
 
     def __post_init__(self) -> None:
         if self.mode not in self._MODES:
             raise ValueError(f"mode {self.mode!r} is not allowed. Allowed values: {sorted(self._MODES)}")
         for name, code_list in mapping.CONFIG_CODE_LISTS.items():
             value = getattr(self, name)
-            if value is not None or name not in self._OPTIONAL_CODES:
+            if value is not None or name not in self._PLAN_CODES:
                 setattr(self, name, mapping.check_code(code_list, value))
         self.supply_year = str(self.supply_year).lower()
         if self.supply_year not in mapping.SUPPLY_AREA_CLASS:
@@ -106,13 +101,7 @@ class XWPExportConfig:
                 "The export needs municipality_key (AGS) or regional_key (RS); the feature ids derive from it."
             )
         if self.mode == "plan":
-            missing = [name for name in ("plan_name", "municipality_name", "base_year", "decision_date")
-                       if getattr(self, name) in (None, "")]
-            if missing:
-                raise ValueError(
-                    f"mode 'plan' needs {', '.join(missing)} (mandatory in WP_Plan); "
-                    "without a decision date use mode 'fragment'."
-                )
+            self._check_plan()
         elif self.plan_id not in (None, ""):
             try:
                 self.plan_id = str(uuid.UUID(str(self.plan_id)))
@@ -120,6 +109,22 @@ class XWPExportConfig:
                 raise ValueError(f"plan_id {self.plan_id!r} is not a UUID.") from None
         else:
             self.plan_id = None
+
+    def _check_plan(self) -> None:
+        """The mandatory attributes of WP_Plan and its conformity conditions."""
+        mandatory = ["plan_name", "municipality_name", "base_year", "plan_status", "reporting"]
+        if self.plan_status in mapping.DECIDED:
+            mandatory.append("decision_date")
+        missing = [name for name in mandatory if getattr(self, name) in (None, "")]
+        if missing:
+            raise ValueError(f"mode 'plan' needs {', '.join(missing)} (mandatory in WP_Plan).")
+        for name, codes in mapping.NOT_WRITTEN.items():
+            if getattr(self, name) in codes:
+                raise ValueError(f"{name} {getattr(self, name)!r} announces content F|Heat does not write.")
+        allowed = mapping.PROCEDURE_LEGAL_BASIS.get(self.procedure)
+        if allowed is not None and self.legal_basis not in allowed:
+            raise ValueError(f"procedure {self.procedure!r} needs legal_basis {' or '.join(sorted(allowed))}, "
+                             f"not {self.legal_basis!r}.")
 
     @property
     def resolved_regional_key(self) -> Optional[str]:
