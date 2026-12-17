@@ -8,12 +8,14 @@ import pandas as pd
 from shapely.ops import unary_union
 
 from fheat_core import columns as cols
+from fheat_core.algorithms.dispatch import by_price, fill_rest, source_powers, split_load
 from fheat_core.algorithms.network import calculate_glf
 from fheat_core.algorithms.potentials import heat_source_summary, potential_summary
 from fheat_core.algorithms.slp import build_load_profile
 from fheat_core.algorithms.summary import network_length_split, summarize_buildings, summarize_pipes
+from fheat_core.config import NetworkMode
 from fheat_core.errors import NET_DISCONNECTED, PipelineInputError
-from fheat_core.network.recalculate import recalculate_net
+from fheat_core.network.recalculate import NODE_TOLERANCE, recalculate_net
 from fheat_core.resources import load_default_holidays, load_default_temperature, resolve_pipe_info
 from fheat_core.schemas import (
     LOAD_PROFILE_SCHEMA,
@@ -51,14 +53,18 @@ def run(state: PipelineState, config, adapter) -> PipelineState:
         wind_class=config.wind_class,
     )
 
-    LOAD_PROFILE_SCHEMA.validate(load_profile_df)
-
     # result summary
     n_buildings = int((buildings[cols.CONNECT] == 1).sum()) if cols.CONNECT in buildings.columns else len(buildings)
     total_heat = buildings[cols.HEAT_DEMAND].sum() / 1000  # → MWh/a
     total_power_kw = net_gdf[cols.THERMAL_POWER].max() if cols.THERMAL_POWER in net_gdf.columns else 0.0
+    if config.network_mode == NetworkMode.MULTI.value:  # no pipe needs to have every building behind it
+        total_power_kw = net_gdf.loc[net_gdf[cols.TYPE] == cols.EDGE_TYPE_HOUSE_CONNECTION, cols.THERMAL_POWER].sum()
     glf = calculate_glf(n_buildings)
     total_power_glf = total_power_kw * glf
+    source_summary_df = None
+    if config.network_mode == NetworkMode.MULTI.value and state.source_gdf is not None:
+        source_summary_df = _split_over_sources(load_profile_df, state.source_gdf, net_gdf, total_power_glf)
+    LOAD_PROFILE_SCHEMA.validate(load_profile_df)
     net_length = net_gdf[cols.LENGTH].sum() if cols.LENGTH in net_gdf.columns else 0.0
     total_loss = net_gdf[cols.HEAT_LOSS].sum() / 1000 if cols.HEAT_LOSS in net_gdf.columns else 0.0
     total_loss_extra = (
@@ -111,8 +117,35 @@ def run(state: PipelineState, config, adapter) -> PipelineState:
     }
     state.pipe_summary_df = pipe_summary_df
     state.building_summary_df = building_summary_df
+    state.source_summary_df = source_summary_df
     state.phase = Phase.RESULTS
     return state
+
+
+def _split_over_sources(load_profile, source_gdf, net_gdf, power_glf: float) -> pd.DataFrame:
+    """Add to ``load_profile`` what every heat source delivers in each hour; returns power, heat and share per source.
+
+    Only the sources a pipe of the net ends at: an edit may have cut one off.
+    """
+    source = source_gdf.to_crs(net_gdf.crs)
+    source = by_price(source[[net_gdf.distance(point).min() <= NODE_TOLERANCE for point in source.geometry]])
+    names = []
+    for i in range(len(source)):
+        name = str(source[cols.SOURCE_NAME].iloc[i]) if cols.SOURCE_NAME in source.columns else f"Quelle {i + 1}"
+        names.append(name if name not in names else f"{name} ({i + 1})")
+    powers = source_powers(source)
+    for prefix, total in ((cols.SOURCE_LOAD, cols.TOTAL), (cols.SOURCE_LOAD_EXTRA_INSULATION, cols.TOTAL_EXTRA_INSULATION)):
+        loads = split_load(load_profile[total].to_numpy(dtype=float), [kw / 1000 for kw in powers])  # MW
+        for name, load in zip(names, loads):
+            load_profile[prefix + name] = load.round(3)
+    loss_kw = net_gdf[cols.HEAT_LOSS].sum() / len(load_profile)
+    heat = load_profile[[cols.SOURCE_LOAD + name for name in names]].sum().to_numpy(dtype=float)
+    return pd.DataFrame({
+        cols.HEAT_SOURCE: names,
+        cols.SOURCE_POWER: fill_rest(powers, power_glf + loss_kw),
+        cols.SOURCE_HEAT_MWH: heat,
+        cols.SOURCE_SHARE: 100 * heat / heat.sum() if heat.sum() > 0 else 0.0,
+    })
 
 
 def _recalculated_net(state: PipelineState, config, adapter):
@@ -127,7 +160,9 @@ def _recalculated_net(state: PipelineState, config, adapter):
     net_gdf = state.net_gdf
     if state.source_gdf is None or state.source_gdf.empty or net_gdf.empty:
         return net_gdf
-    source = state.source_gdf.to_crs(net_gdf.crs).geometry.iloc[0]
+    source = state.source_gdf.to_crs(net_gdf.crs)
+    if config.network_mode != NetworkMode.MULTI.value:
+        source = source.geometry.iloc[0]
     net_gdf, report = recalculate_net(
         net_gdf, source, resolve_pipe_info(adapter),
         config.supply_temperature, config.return_temperature, config.civil_cost_share,

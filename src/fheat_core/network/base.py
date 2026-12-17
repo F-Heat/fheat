@@ -59,6 +59,8 @@ TIME_LIMIT = "time_limit"                        # solver reached its time limit
 NO_OPTIMAL_SOLUTION = "no_optimal_solution"      # solver ended without an optimal solution
 NO_ROUTABLE_STREETS = "no_routable_streets"      # no street may carry a pipe
 SOLVER_UNAVAILABLE = "solver_unavailable"        # MILP solver not installed
+SOURCE_POWER_TOO_LOW = "source_power_too_low"    # the heat sources together cannot supply the buildings
+SOURCES_NOT_CONNECTED = "sources_not_connected"  # no street connects a heat source to the others
 
 
 class NetworkBackendError(RuntimeError):

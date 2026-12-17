@@ -13,6 +13,7 @@ class NetworkMode(str, Enum):
     STEINER = "steiner"  # Steiner tree / shortest path trade-off (steiner_path_weight)
     EXPERT = "expert"   # fheat_solver: MILP with GLF iteration
     PCST = "pcst"       # prize-collecting Steiner tree (pcst_fast), economic only
+    MULTI = "multi"     # several heat sources feed one common net
 
 
 @dataclass
@@ -21,6 +22,8 @@ class OptimizationConfig:
 
     ``NetworkMode.EXPERT`` (fheat_solver, :mod:`fheat_core.network.fheat_solver`)
     uses all of them, ``NetworkMode.PCST`` only the economics.
+    ``NetworkMode.MULTI`` uses the mode and the economics; power, heat price and
+    investment of each source are columns of the source frame instead.
     Supply/return temperature are NOT repeated here — they are taken from
     :class:`FHeatConfig` so there is exactly one source of truth.
     """
@@ -97,6 +100,9 @@ class FHeatConfig:
     # against the larger pipes long routes need. None = try 0, 0.1, …, 1 and
     # keep the net with the lowest pipe costs.
     steiner_path_weight: Optional[float] = None
+    # Multi mode only: the longest way from a building to its nearest heat
+    # source, as a multiple of the longest one on the shortest routes.
+    multi_route_factor: float = 1.5
 
     # WLD / suitability polygons
     wld_threshold: float = 500.0
@@ -195,11 +201,14 @@ class FHeatConfig:
                 f"steiner_path_weight ({self.steiner_path_weight}) must be between 0 and 1."
             )
 
+        if self.multi_route_factor < 1.0:
+            raise ValueError(f"multi_route_factor ({self.multi_route_factor}) must be at least 1.")
+
         allowed_modes = {m.value for m in NetworkMode}
         if self.network_mode not in allowed_modes:
             raise ValueError(
                 f"network_mode '{self.network_mode}' is not allowed. "
                 f"Allowed values: {sorted(allowed_modes)}"
             )
-        if self.network_mode == NetworkMode.EXPERT.value and self.optimization is None:
+        if self.network_mode in (NetworkMode.EXPERT.value, NetworkMode.MULTI.value) and self.optimization is None:
             self.optimization = OptimizationConfig()

@@ -54,6 +54,15 @@ ROUTABLE = "routable"                # 1 = usable as a route
 
 
 # ============================================================
+# Heat sources — input columns, only read by network_mode "multi"
+# ============================================================
+
+SOURCE_POWER = "source_power"            # installed power [kW]; none for the one covering the rest
+SOURCE_PRICE = "source_price"            # cost of the heat [€/kWh]
+SOURCE_INVESTMENT = "source_investment"  # investment [€/kW]
+
+
+# ============================================================
 # WLD — pipeline output
 # ============================================================
 
@@ -119,6 +128,10 @@ ROUTE_LENGTH = "route_length"                        # route (trunk) length [m]
 HEAT_LOSS_MWH = "heat_loss_mwh"                      # heat loss [MWh/a]
 HEAT_LOSS_EXTRA_INSULATION_MWH = "heat_loss_extra_insulation_mwh"  # heat loss with extra insulation [MWh/a]
 HEAT_DEMAND_MWH = "heat_demand_mwh"                  # heat demand [MWh/a]
+# heat sources of network_mode "multi" (also SOURCE_POWER)
+HEAT_SOURCE = "heat_source"                          # name
+SOURCE_HEAT_MWH = "source_heat_mwh"                  # heat delivered [MWh/a]
+SOURCE_SHARE = "source_share"                        # share of the heat delivered [%]
 
 
 # ============================================================
@@ -285,6 +298,9 @@ LOSS = "loss"                                    # loss
 LOSS_EXTRA_INSULATION = "loss_extra_insulation"  # loss with extra insulation
 TOTAL = "total"                                  # total
 TOTAL_EXTRA_INSULATION = "total_extra_insulation"  # total (extra insulation)
+# network_mode "multi": one column per heat source, the prefix followed by its name; together they are the total
+SOURCE_LOAD = "source_load: "
+SOURCE_LOAD_EXTRA_INSULATION = "source_load_extra_insulation: "
 
 
 # ============================================================
@@ -363,10 +379,15 @@ UNITS: dict[str, str] = {
     HOUSE_CONNECTION_LENGTH: "m",
     LENGTH_UNDER_BUILDINGS: "m",
     EXPANDABLE_POWER: "kW",
+    SOURCE_POWER: "kW",
+    SOURCE_PRICE: "€/kWh",
+    SOURCE_INVESTMENT: "€/kW",
     ROUTE_LENGTH: "m",
     HEAT_LOSS_MWH: "MWh/a",
     HEAT_LOSS_EXTRA_INSULATION_MWH: "MWh/a",
     HEAT_DEMAND_MWH: "MWh/a",
+    SOURCE_HEAT_MWH: "MWh/a",
+    SOURCE_SHARE: "%",
     PIPE_COST: "€",
     CIVIL_COST: "€",
     GROUND_CONDUCTIVITY_40: "W/(m·K)",
@@ -488,6 +509,9 @@ LABELS_DE: dict[str, str] = {
     GLF: "GLF",
     CIVIL_COST_FACTOR: "Tiefbau_Faktor",
     ROAD_SURFACE: "Belag",
+    SOURCE_POWER: "Leistung Waermequelle [kW]",
+    SOURCE_PRICE: "Waermeerzeugungskosten [€/kWh]",
+    SOURCE_INVESTMENT: "Investition Waermequelle [€/kW]",
     LENGTH_UNDER_BUILDINGS: "Unter Gebaeuden [m]",
     NOMINAL_DIAMETER_MANUAL: "DN von Hand",
     PIPE_COST: "Rohrkosten [€]",
@@ -505,6 +529,9 @@ LABELS_DE: dict[str, str] = {
     HEAT_LOSS_MWH: "Verlust [MWh/a]",
     HEAT_LOSS_EXTRA_INSULATION_MWH: "Verlust bei extra Daemmung [MWh/a]",
     HEAT_DEMAND_MWH: "Waermebedarf [MWh/a]",
+    HEAT_SOURCE: "Waermequelle",
+    SOURCE_HEAT_MWH: "Gelieferte Waerme [MWh/a]",
+    SOURCE_SHARE: "Deckungsanteil [%]",
     # Potential layers
     GROUND_CONDUCTIVITY_40: "Waermeleitfaehigkeit 40m [W/m*K]",
     GROUND_CONDUCTIVITY_60: "Waermeleitfaehigkeit 60m [W/m*K]",

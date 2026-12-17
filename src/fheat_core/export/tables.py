@@ -25,13 +25,14 @@ _TABLES = (
     ("ergebnisuebersicht", "Übersicht"),
     ("rohrmengen", "Rohre"),
     ("gebaeude_lastprofil", "Statistiken"),
+    ("waermequellen", "Wärmequellen"),
     ("lastprofil", "Lastprofil"),
     ("studie_waermequellen", "Studie Wärmequellen"),
 )
 
 # Sheets that get a bold total row in the workbook, like the QGIS plugin's
 # "Gesamt" line. CSV files stay without it so they remain plain data.
-_TOTAL_ROW_TABLES = frozenset({"rohrmengen", "gebaeude_lastprofil"})
+_TOTAL_ROW_TABLES = frozenset({"rohrmengen", "gebaeude_lastprofil", "waermequellen"})
 
 _EXCEL_HINT = 'table_format="xlsx" requires openpyxl. Install it with: pip install "fheat[excel]"'
 
@@ -50,8 +51,13 @@ def collect_tables(state: PipelineState, translate: bool) -> dict[str, pd.DataFr
         tables["rohrmengen"] = state.pipe_summary_df
     if state.building_summary_df is not None:
         tables["gebaeude_lastprofil"] = state.building_summary_df
+    if state.source_summary_df is not None:
+        tables["waermequellen"] = state.source_summary_df
     if state.load_profile_df is not None:
-        tables["lastprofil"] = state.load_profile_df.rename_axis("Zeit" if translate else "time").reset_index()
+        profile = state.load_profile_df
+        if translate:
+            profile = profile.rename(columns=_source_label)
+        tables["lastprofil"] = profile.rename_axis("Zeit" if translate else "time").reset_index()
     if state.study_potentials_df is not None:
         study = state.study_potentials_df
         if translate:
@@ -62,6 +68,15 @@ def collect_tables(state: PipelineState, translate: bool) -> dict[str, pd.DataFr
     if translate:
         tables = {name: cols.to_display(frame) for name, frame in tables.items()}
     return tables
+
+
+def _source_label(column: str) -> str:
+    """German label of a load profile column of one heat source; others stay."""
+    if column.startswith(cols.SOURCE_LOAD):
+        return f"Quelle: {column.removeprefix(cols.SOURCE_LOAD)}"
+    if column.startswith(cols.SOURCE_LOAD_EXTRA_INSULATION):
+        return f"Quelle: {column.removeprefix(cols.SOURCE_LOAD_EXTRA_INSULATION)} (extra Dämmung)"
+    return column
 
 
 def _excel_safe(frame: pd.DataFrame) -> pd.DataFrame:

@@ -99,5 +99,5 @@ jobs:
           python -c "import pyomo.environ as pyo; assert pyo.SolverFactory('highs').available(False), 'HiGHS-Solver nicht verfuegbar'"
           python -c "import pcst_fast"
 
-      - name: Expert-Modus- und PCST-Tests ausführen
-        run: python -m pytest tests/test_fheat_solver.py -v
+      - name: Expert-Modus-, PCST- und Multi-Tests ausführen
+        run: python -m pytest tests/test_fheat_solver.py tests/test_network_multi.py -v

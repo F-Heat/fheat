@@ -93,6 +93,7 @@ The `NETWORK` phase dispatches to an interchangeable backend, selected by `FHeat
 | `"steiner"` | [`steiner.py`](src/fheat_core/network/steiner.py) | a tree grown from the source (Prim–Dijkstra trade-off): the next building attaches where `steiner_path_weight` × route from the source + new branch is lowest, each edge weighted by length × civil works multiplier. `0` is a Steiner tree heuristic (Takahashi–Matsuyama, at most 2× the shortest total network): a building may hang off its neighbour. `1` gives every building its shortest route, as Phase 0. The default `None` builds the net for `0`, `0.1`, …, `1` and Phase 0's own net and keeps the one with the lowest pipe costs, so it never costs more than Phase 0. Pipe sizing as in Phase 0 |
 | `"expert"` | [`fheat_solver.py`](src/fheat_core/network/fheat_solver.py) | fheat_solver: mixed-integer optimisation on the street graph with GLF iteration |
 | `"pcst"` | [`pcst.py`](src/fheat_core/network/pcst.py) | prize-collecting Steiner tree (pcst_fast) on fheat_solver's graph: connects only buildings that pay for their way, no solver |
+| `"multi"` | [`multi.py`](src/fheat_core/network/multi.py) | several heat sources feed one common net: a tree over all sources and buildings, grown and improved by its real costs (GLF, DN steps, heat losses), no solver |
 
 **fheat_solver** follows the method of the [THERMOS](https://www.thermos-project.eu/) network model (written anew in Python; no THERMOS code is used):
 
@@ -130,6 +131,17 @@ In `"economic"` mode the optimiser may leave unprofitable buildings unconnected;
 - **Cost of an edge** [€/a]: a price per metre times length, civil works multiplier and pipe annuity. PCST tries three prices: (1) every edge at the €/m of the pipe the catalogue picks for the smallest building's power (the smallest DN); (2) every edge at the intercept b of one cost line over the planning area (smallest building's power … power of all buildings × their GLF); (3) b for street pipes, the smallest DN for house connections.
 
 **Loss share search**, for each of the three prices: a tree for each loss share 0.05, 0.10 … 0.30, then in steps of 0.01 from 0.04 below to 0.04 above the share of the best of them. Every distinct tree is sized once as every F|Heat net and its real profit evaluated (fheat_solver's rule: sized pipes, real heat losses); the most profitable net of all prices is kept, so the result needs no start value; is its profit negative, PCST raises `NetworkBackendError` (code `empty_network`). `network_analysis` gets `iterations` (trees, 42), `price` (1–3, the price of the kept net), `solver_seconds`, the real `profit` and the measured `heat_loss_share` of that net (its heat losses per heat delivered to its buildings). On Linux install pcst_fast with `--no-binary pcst_fast` (C++ compiler): its wheels return wrong trees under numpy 2.
+
+**Multi** (`network_mode="multi"`, `pip install -e ".[pcst]"`) plans one net fed by several heat sources. The source frame holds one row per source with `source_power` [kW], `source_price` [€/kWh] and `source_investment` [€/kW]; one source may have no power (NaN): it covers the rest, delivers last and gets the power the others lack for the finished net and its heat losses. `OptimizationConfig` gives the mode (`"forced"` or `"economic"`), the heat price, interest rates and lifetimes.
+
+- **Pipe sizing** ([`dispatch.py`](src/fheat_core/algorithms/dispatch.py)): the cheapest source delivers first, the next one only what is missing. A pipe splits the net into two sides; at every load level it carries what the sources of a side cannot deliver themselves, and its design power is the largest such rest. Without a source behind it that is power × GLF, as in every F|Heat net.
+- **Route**: buildings and sources join the tree where that costs the least (new pipes and larger DN of the pipes there), with a weight 0 … 1 on the way to the nearest source; the cheapest trees are then improved branch by branch. No building lies further from its nearest source than `multi_route_factor` (default 1.5) times the longest way on the shortest routes.
+- **Economic** leaves out buildings that earn less than they cost; while the sources lack power, those that earn the least per kW.
+- `network_analysis` gets the `profit` with its parts, `source_heat_mwh` and `source_power_kw` (heat and power of every source, in the order of the source frame), `longest_way` and `way_limit` [m]. Codes of its errors: `source_power_too_low`, `sources_not_connected`, `empty_network`.
+
+- **Results**: the load profile gets a column per source (`source_load: <name>`, also with extra insulation), the charts stack them, and `source_summary_df` (sheet "Wärmequellen") holds power, heat and share per source.
+
+It is a heuristic: on 40 small nets it found the cheapest tree in 31, on average 0.4 % above it, at most 5.1 %.
 
 ### Civil works / road surfaces
 

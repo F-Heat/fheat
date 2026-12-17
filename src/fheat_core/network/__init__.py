@@ -26,6 +26,10 @@ def get_backend(mode: str) -> NetworkBackend:
         from fheat_core.network.pcst import PcstBackend
 
         return PcstBackend()
+    if mode == "multi":
+        from fheat_core.network.multi import MultiBackend
+
+        return MultiBackend()
     raise ValueError(
-        f"Unknown network_mode {mode!r}. Allowed: 'phase0', 'steiner', 'expert', 'pcst'."
+        f"Unknown network_mode {mode!r}. Allowed: 'phase0', 'steiner', 'expert', 'pcst', 'multi'."
     )

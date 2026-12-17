@@ -115,13 +115,26 @@ def _prices(problem) -> list[list[float]]:
     return [[smallest] * len(house), [b] * len(house), [smallest if h else b for h in house]]
 
 
-def _tree(problem, loss_share, heat, per_m):
-    """``(built chains, connected building nodes)`` of the PCST on ``problem``'s chains, priced ``per_m`` €/m."""
+def run_pcst(edges, prizes, costs) -> tuple[set[int], set[int]]:
+    """``(edges, vertices)`` of pcst_fast's tree rooted at vertex 0."""
     try:
         import pcst_fast
     except ImportError as exc:
         raise NetworkBackendError("The PCST method needs pcst_fast: pip install fheat[pcst].",
                                   code=SOLVER_UNAVAILABLE) from exc
+    vertices, chosen = pcst_fast.pcst_fast(edges, prizes, costs, 0, 1, "strong", 0)
+    if 0 not in vertices or len(set(chosen.tolist())) != len(chosen):
+        # the manylinux wheels of pcst_fast 1.0.10 return garbage under numpy 2 (seen 2026-11-25, Python 3.12)
+        raise NetworkBackendError(
+            "pcst_fast returns an invalid tree; build it from source: "
+            "pip install --no-binary pcst_fast --force-reinstall pcst_fast",
+            code=SOLVER_UNAVAILABLE,
+        )
+    return {int(c) for c in chosen}, {int(v) for v in vertices}
+
+
+def _tree(problem, loss_share, heat, per_m):
+    """``(built chains, connected building nodes)`` of the PCST on ``problem``'s chains, priced ``per_m`` €/m."""
     ocfg = problem.config.optimization
 
     nodes = {problem.start: 0}
@@ -137,13 +150,5 @@ def _tree(problem, loss_share, heat, per_m):
                  - problem.ann_source * problem.glf_source * sum(qs))
         prizes[nodes[n]] = max(value, 0.0)
 
-    vertices, chosen = pcst_fast.pcst_fast(edges, prizes, costs, 0, 1, "strong", 0)
-    if 0 not in vertices or len(set(chosen.tolist())) != len(chosen):
-        # the manylinux wheels of pcst_fast 1.0.10 return garbage under numpy 2 (seen 2026-11-25, Python 3.12)
-        raise NetworkBackendError(
-            "pcst_fast returns an invalid tree; build it from source: "
-            "pip install --no-binary pcst_fast --force-reinstall pcst_fast",
-            code=SOLVER_UNAVAILABLE,
-        )
-    inside = {int(v) for v in vertices}
-    return {int(c) for c in chosen}, {n for n in problem.demand if nodes[n] in inside}
+    chosen, inside = run_pcst(edges, prizes, costs)
+    return chosen, {n for n in problem.demand if nodes[n] in inside}

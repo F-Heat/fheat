@@ -65,6 +65,7 @@ class PipelineState:
     load_profile_df: Optional[pd.DataFrame] = None
     pipe_summary_df: Optional[pd.DataFrame] = None       # pipe quantities per DN
     building_summary_df: Optional[pd.DataFrame] = None   # connected buildings per load profile
+    source_summary_df: Optional[pd.DataFrame] = None     # power and heat per heat source (network_mode "multi")
     result_summary: Optional[dict] = None
     # Outdoor temperatures of the load profile: source, station, distance,
     # coverage, year and, after a fallback to the example year, the reason

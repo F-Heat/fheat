@@ -4,6 +4,8 @@ Reproduces the four charts the former QGIS plugin wrote after the result step
 (``LoadProfile.plot_bar_chart`` in ``load_curve.py``): the hourly total heat
 demand with network loss, once with the normal and once with the extra
 insulation, each in time order and sorted descending (load duration curve).
+With several heat sources (network_mode "multi") the total is stacked by source,
+the one delivering first at the bottom.
 
 Charts are drawn with matplotlib's object API (no pyplot, no GUI backend), so
 they also work in worker processes. Labels are German, like the plugin's.
@@ -28,6 +30,7 @@ _PLOTS_HINT = 'plot_format requires matplotlib. Install it with: pip install "fh
 _DEMAND_COLOR = "#1f4fa8"
 _DEMAND_EXTRA_COLOR = "#2f7a4b"
 _LOSS_COLOR = "#f28e2b"
+_SOURCE_COLORS = ("#1f4fa8", "#5aa9e6", "#2f7a4b", "#8e5ea2", "#c0392b", "#17a2a2", "#7f8c8d", "#b5a642")
 
 
 @dataclass(frozen=True)
@@ -41,31 +44,42 @@ class ChartSpec:
     total_label: str
     loss_label: str
     total_color: str
+    source_prefix: str   # of the columns per heat source, stacked to the total
 
 
 CHARTS = (
     ChartSpec(
         "Lastprofil", cols.TOTAL, cols.LOSS, False,
         "Wärmebedarf und Verlust pro Stunde im Jahr", "Wärmebedarf und Verlust [MW]",
-        "Gesamtsumme", "Verlust", _DEMAND_COLOR,
+        "Gesamtsumme", "Verlust", _DEMAND_COLOR, cols.SOURCE_LOAD,
     ),
     ChartSpec(
         "Lastprofil_geordnet", cols.TOTAL, cols.LOSS, True,
         "Geordnetes Lastprofil", "Wärmebedarf und Verlust [MW]",
-        "Gesamtsumme", "Verlust", _DEMAND_COLOR,
+        "Gesamtsumme", "Verlust", _DEMAND_COLOR, cols.SOURCE_LOAD,
     ),
     ChartSpec(
         "Lastprofil_extra_Daemmung", cols.TOTAL_EXTRA_INSULATION, cols.LOSS_EXTRA_INSULATION, False,
         "Wärmebedarf und Verlust bei extra Dämmung pro Stunde im Jahr",
         "Wärmebedarf und Verlust bei extra Dämmung [MW]",
         "Gesamtsumme (extra Dämmung)", "Verlust bei extra Dämmung", _DEMAND_EXTRA_COLOR,
+        cols.SOURCE_LOAD_EXTRA_INSULATION,
     ),
     ChartSpec(
         "Lastprofil_extra_Daemmung_geordnet", cols.TOTAL_EXTRA_INSULATION, cols.LOSS_EXTRA_INSULATION, True,
         "Geordnetes Lastprofil (extra Dämmung)", "Wärmebedarf und Verlust bei extra Dämmung [MW]",
         "Gesamtsumme (extra Dämmung)", "Verlust bei extra Dämmung", _DEMAND_EXTRA_COLOR,
+        cols.SOURCE_LOAD_EXTRA_INSULATION,
     ),
 )
+
+
+def source_series(load_profile_df: pd.DataFrame, spec: ChartSpec) -> dict[str, np.ndarray]:
+    """What every heat source delivers [MW] in plot order, by name; empty with a single source."""
+    columns = [c for c in load_profile_df.columns if c.startswith(spec.source_prefix)]
+    if spec.ordered:
+        load_profile_df = load_profile_df.sort_values(spec.total_column, ascending=False, kind="stable")
+    return {c.removeprefix(spec.source_prefix): load_profile_df[c].to_numpy(float) for c in columns}
 
 
 def chart_series(load_profile_df: pd.DataFrame, spec: ChartSpec) -> tuple[np.ndarray, np.ndarray]:
@@ -103,8 +117,16 @@ def render_charts(state: PipelineState) -> dict:
         edges = np.arange(len(total) + 1) - 0.5  # one 1-h wide bar per hour, like the plugin's bar chart
         fig = Figure(figsize=(18, 4))
         ax = fig.add_subplot()
-        ax.stairs(total, edges, fill=True, color=spec.total_color, label=spec.total_label)
-        ax.stairs(loss, edges, fill=True, color=_LOSS_COLOR, label=spec.loss_label)
+        below = np.zeros(len(total))
+        sources = source_series(load_profile, spec)
+        for i, (name, load) in enumerate(sources.items()):
+            color = _SOURCE_COLORS[i % len(_SOURCE_COLORS)]
+            ax.stairs(below + load, edges, baseline=below, fill=True, color=color, label=name)
+            below = below + load
+        if not sources:
+            ax.stairs(total, edges, fill=True, color=spec.total_color, label=spec.total_label)
+        # over the sources only a line: filled it would hide the one at the bottom
+        ax.stairs(loss, edges, fill=not sources, color=_LOSS_COLOR, label=spec.loss_label)
         ax.set_xlim(edges[0], edges[-1])
         ax.set_ylim(bottom=0)
         ax.set_xlabel("Stunden im Jahr, absteigend sortiert [h]" if spec.ordered else "Zeit [h]")

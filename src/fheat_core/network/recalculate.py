@@ -11,7 +11,9 @@ with the edited geometry, with the formulas of the network step:
 
 A house connection is input: its ``thermal_power`` is the power of its
 building and stays. Every other edge carries the sum of the house
-connections behind it, for the nets of every backend. A DN chosen by hand (``nominal_diameter_manual``) stays
+connections behind it, for the nets of every backend; where several heat
+sources feed the net, less what the sources behind it deliver
+(:mod:`fheat_core.algorithms.dispatch`). A DN chosen by hand (``nominal_diameter_manual``) stays
 while it carries the flow, else it is raised to the sized one. Pipes without
 a connection to the source carry nothing and keep their DN.
 
@@ -29,6 +31,7 @@ import pandas as pd
 import shapely
 
 from fheat_core import columns as cols
+from fheat_core.algorithms.dispatch import Dispatch, by_price, source_powers
 from fheat_core.algorithms.network import (
     calculate_glf,
     calculate_velocity_loss,
@@ -60,7 +63,9 @@ def recalculate_net(
 
     ``source`` is the heat source (a shapely point in the CRS of the net); the
     net starts at the pipe ends on it (``NODE_TOLERANCE``), without one every
-    pipe is disconnected. Rows keep their order and index.
+    pipe is disconnected. For a net of ``network_mode`` "multi" it is the frame
+    of its heat sources: the net starts at the cheapest one on a pipe end, and
+    the sources connected to it feed it. Rows keep their order and index.
     The report counts the pipes without a connection to the source
     (``disconnected``) and the DN chosen by hand that had to be raised
     (``raised_manual``).
@@ -72,7 +77,13 @@ def recalculate_net(
 
     lines = out.geometry.to_numpy(dtype=object)
     length = shapely.length(lines)
-    a, b, root = _nodes(lines, source)
+    powers = None
+    if isinstance(source, gpd.GeoDataFrame):
+        source = by_price(source)
+        powers = source_powers(source)
+    points = [source] if powers is None else list(source.geometry)
+    a, b, at_source = _nodes(lines, points)
+    root = next((node for node in at_source if node is not None), None)
     is_house = (out[cols.TYPE] == cols.EDGE_TYPE_HOUSE_CONNECTION).to_numpy()
 
     graph = nx.Graph()
@@ -94,6 +105,15 @@ def recalculate_net(
             power[edge] += stored_power[row]
     n_buildings[is_house] = 1
     power[is_house] = stored_power[is_house]
+    dispatch, sources = None, np.zeros(len(out), dtype=int)  # per pipe the sources behind it, as a bit mask
+    if powers is not None:
+        fed = [(node, kw) for node, kw in zip(at_source, powers) if node in distance]
+        for i, (node, _) in enumerate(fed):
+            for u, v in zip(paths[node], paths[node][1:]):
+                sources[graph.edges[u, v]["row"]] |= 1 << i
+        served = is_house & connected
+        if fed and served.any():
+            dispatch = Dispatch([kw for _, kw in fed], int(served.sum()), float(power[served].sum()))
 
     catalogue = list(pipe_info["DN"])
     manual = (
@@ -104,6 +124,8 @@ def recalculate_net(
     for row in range(len(out)):
         glf = calculate_glf(int(n_buildings[row]))
         power_glf = power[row] * glf if connected[row] else 0.0
+        if dispatch and connected[row]:
+            power_glf = dispatch.pipe_power(int(n_buildings[row]), float(power[row]), int(sources[row]))
         flow = calculate_volumeflow(power_glf, supply_temperature, return_temperature)
         dn = out[cols.NOMINAL_DIAMETER].iloc[row]
         current = catalogue.index(dn) if dn in catalogue else None
@@ -134,8 +156,8 @@ def recalculate_net(
     return annotate_network_costs(out, None, pipe_info, civil_cost_share), report
 
 
-def _nodes(lines, source) -> tuple[np.ndarray, np.ndarray, int | None]:
-    """Node of the first and last end of each line, and the node at the source (None: no end there).
+def _nodes(lines, points) -> tuple[np.ndarray, np.ndarray, list[int | None]]:
+    """Node of the first and last end of each line, and the node at every source point (None: no end there).
 
     Ends at the same point (``SAME_POINT``) are one node; an end that meets
     no other joins the nearest end within ``NODE_TOLERANCE``.
@@ -161,7 +183,9 @@ def _nodes(lines, source) -> tuple[np.ndarray, np.ndarray, int | None]:
     for k, members in enumerate(nx.connected_components(joined)):
         merged[list(members)] = k
     node = merged[exact]
-    distance = shapely.distance(ends, source)
-    nearest = int(np.argmin(distance))
-    root = int(node[nearest]) if distance[nearest] <= NODE_TOLERANCE else None
-    return node[: len(lines)], node[len(lines):], root
+    at_source = []
+    for point in points:
+        distance = shapely.distance(ends, point)
+        nearest = int(np.argmin(distance))
+        at_source.append(int(node[nearest]) if distance[nearest] <= NODE_TOLERANCE else None)
+    return node[: len(lines)], node[len(lines):], at_source

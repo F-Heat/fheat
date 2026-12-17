@@ -172,7 +172,7 @@ def test_street_vertices_millimetres_apart_stay_apart():
         LineString([(0, 0), (1, 0)]), LineString([(1, 0), (2, 0)]),
         LineString([(1, 0.006), (1, 5)]), LineString([(0, 5), (1, 0.006)]),
     ]
-    first, last, _ = _nodes(lines, SOURCE)
+    first, last, _ = _nodes(lines, [SOURCE])
     assert first[1] == last[0]
     assert first[2] == last[3]
     assert first[1] != first[2]
@@ -186,5 +186,5 @@ def test_ends_nanometres_apart_are_one_node():
         LineString([(0, 0), (1, 0)]), LineString([(1, 0), (2, 0)]),
         LineString([(1 + 2e-9, 0), (1, 5)]), LineString([(1, -5), (1 + 2e-9, 0)]),
     ]
-    first, last, _ = _nodes(lines, SOURCE)
+    first, last, _ = _nodes(lines, [SOURCE])
     assert last[0] == first[1] == first[2] == last[3]
